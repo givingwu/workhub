@@ -14,3 +14,8 @@ pre-push:
   jobs:
     - name: workspace
       run: pnpm check
+
+commit-msg:
+  jobs:
+    - name: conventional-commits
+      run: pnpm exec commitlint --edit "{1}"

@@ -23,12 +23,19 @@
     "typecheck": "pnpm --dir apps/web exec tsr generate && tsc --noEmit",
     "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
     "check:staged": "lefthook run pre-commit",
-    "hooks:install": "lefthook install"
+    "hooks:install": "lefthook install",
+    "commitlint": "commitlint",
+    "changeset": "changeset",
+    "release:status": "changeset status --since origin/main",
+    "release:version": "changeset version && pnpm install --lockfile-only && pnpm format"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {
+    "@changesets/cli": "3.2.0",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/better-sqlite3": "^9.6.0",

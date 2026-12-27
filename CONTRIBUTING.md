@@ -21,3 +21,13 @@ Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook c
 - **Execution** — [FlowAgent](packages/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
 
 Keep changes focused. Explain what a user can now do, which checks you ran and any limits. Use a disposable repository for live experiments. See the [security policy](SECURITY.md) for private reports.
+
+## Commits and release notes
+
+Use Conventional Commits, for example `feat(issues): export acceptance reports` or `fix(runner): stop on a stale draft`. Lefthook runs Commitlint on the actual commit message. Run `pnpm hooks:install` after pulling hook changes. CI checks the commit range on pull requests and pushes to main.
+
+1. Run `pnpm changeset` for a user-facing change. Choose the workspaces you touched and describe the effect on users. For an internal change with no release impact, use `pnpm changeset --empty`.
+2. Stage the generated Markdown file with your code. Run `pnpm release:status` to compare with `origin/main`. On a feature branch, include the changeset in the same pull request as the code.
+3. When the maintainer decides to cut a release, run `pnpm release:version` on a clean release branch. Review the generated changelogs, versions and lockfile. Run `pnpm check` and `pnpm test:browser`. Include an empty changeset for the version-only PR after consuming the pending notes.
+
+The private workspaces share one version because the web app, API and Runner ship together. The initial 0.0.0 is a placeholder. Versioning changes files locally. Publishing to npm, creating tags and posting a GitHub Release are separate maintainer actions.
