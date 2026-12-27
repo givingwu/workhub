@@ -1,3 +1,5 @@
+import { clean, planFor, reportFor } from "./acceptance.mjs";
+import { publicationFor, preflight, deliver } from "./delivery.mjs";
 import { problem } from "@workhub/bots/roster.mjs";
 import { policy } from "@workhub/contracts/tools.mts";
 import {
@@ -25,6 +27,7 @@ const same = (a, b) => digest(a) === digest(b);
 export class FlowService {
   previews = new Map();
   locks = new Map();
+  deliveries = new Map();
   constructor(root, runner) {
     this.root = root;
     this.runner = runner;
@@ -35,6 +38,37 @@ export class FlowService {
       this.storage.root,
       this.flow.processes,
     );
+    for (const r of this.db.runs()) {
+      if (["checking", "pushing", "creating"].includes(r.delivery?.status)) {
+        this.saveDelivery(r, { status: "unknown", reason: "RESTART" });
+      }
+    }
+    this.storage.subscribe((event) => {
+      if (event.type !== "run.completed") return;
+      const r = this.db.runs().find((run) => run.flowId === event.runId);
+      if (r?.publishDraft) this.scheduleDelivery(r);
+    });
+  }
+  saveDelivery(r, patch) {
+    const key = "run:" + r.id;
+    const latest = this.get(key);
+    this.put(key, {
+      ...latest,
+      delivery: {
+        branch: r.publication.branch,
+        ...latest.delivery,
+        ...patch,
+        at: new Date().toISOString(),
+      },
+    });
+  }
+  scheduleDelivery(r) {
+    if (this.get("run:" + r.id)?.delivery || this.deliveries.has(r.id)) return;
+    this.saveDelivery(r, { status: "checking" });
+    const job = deliver(this, r, (patch) =>
+      this.saveDelivery(r, patch),
+    ).finally(() => this.deliveries.delete(r.id));
+    this.deliveries.set(r.id, job);
   }
   get(k) {
     return this.db.get(k);
@@ -178,6 +212,8 @@ export class FlowService {
       trace: history(publicState(s), this.storage.events(s.id), (artifact) =>
         this.storage.readArtifact(artifact).toString("utf8"),
       ),
+      report: reportFor(r, s),
+      reviewNotes: (s.review?.findings ?? []).map((f) => clean(f.summary)),
       engineStatus: s.status,
       diff: diff ?? "",
       diffUnavailable: diff === null,
@@ -208,7 +244,11 @@ export class FlowService {
     }
     return runtimes;
   }
-  async preview(account, issue, { criteria, notes, lang }) {
+  async preview(
+    account,
+    issue,
+    { criteria, notes, lang, publishDraft = false },
+  ) {
     check(!issue.closed, "CLOSED");
     check(
       Array.isArray(criteria) &&
@@ -241,6 +281,7 @@ export class FlowService {
       criteria,
       notes,
       lang: lang === "en" ? "en" : "zh",
+      publishDraft,
       workflow: "FlowAgent · ReAct",
       runner: this.runner.id,
       bots: config.bots,
@@ -255,7 +296,33 @@ export class FlowService {
     };
     for (const [key, v] of this.previews)
       if (v.expires < Date.now()) this.previews.delete(key);
-    const input = draft(p, this.root);
+    let input = draft(p, this.root);
+    const cfg = configuration(this.root, issue);
+    p.policyDigest = digest(cfg ?? null);
+    p.scope = cfg && same(criteria, cfg.criteria) ? cfg.scope : undefined;
+    p.acceptancePlan = planFor(this.root, issue, criteria, input.checks);
+    if (publishDraft) {
+      p.publication = publicationFor(issue, cfg, p.acceptancePlan);
+      const previous = this.db
+        .runs()
+        .find(
+          (old) =>
+            same(old.account, account) &&
+            old.issue.url === issue.url &&
+            old.branch === p.branch &&
+            old.delivery?.status === "draft" &&
+            old.publication?.branch === p.publication.branch,
+        );
+      if (previous) {
+        check((previous.targetBase ?? previous.base) === p.base, "STALE");
+        p.targetBase = p.base;
+        p.base = previous.delivery.commit;
+        p.publication.previous = previous.delivery.url;
+        p.previousRun = previous.id;
+        input = draft(p, this.root);
+      }
+      await preflight(this, p);
+    }
     const preview = await this.flow.preview(input).catch((error) => {
       if (/git operation|fetch|clone|repository/i.test(error.message))
         check(false, "GIT");
@@ -307,6 +374,7 @@ export class FlowService {
   matches(p) {
     const current = settings(this, p.account);
     return (
+      digest(configuration(this.root, p.issue) ?? null) === p.policyDigest &&
       current.editor.revision === p.catalogRevision &&
       same(current.bots, p.bots) &&
       same(current.names, p.names) &&
@@ -318,12 +386,13 @@ export class FlowService {
     const sameIssue = this.runs().filter(
       (r) => same(r.account, p.account) && r.issue.url === p.issue.url,
     );
+    check(!sameIssue.some((run) => this.deliveries.has(run.id)), "ACTIVE");
     const current = sameIssue.find(active);
     if (current) return current;
     check(same(await this.dependencies(p), p.runtimes), "STALE");
     const scope = await this.runner.preview(p.account, p.issue);
     check(
-      scope.base === p.base &&
+      scope.base === (p.targetBase ?? p.base) &&
         scope.branch === p.branch &&
         scope.runtime === p.runtime &&
         same(this.get("account"), p.account) &&
@@ -335,6 +404,8 @@ export class FlowService {
         same(draft(p, this.root), input),
       "STALE",
     );
+    if (p.publishDraft) await preflight(this, p);
+    check(same(this.get("account"), p.account) && this.matches(p), "STALE");
     const result = await this.flow.start(
       {
         ...input,
@@ -405,6 +476,7 @@ export class FlowService {
   }
   async close() {
     await this.flow.close();
+    await Promise.allSettled(this.deliveries.values());
     this.storage.close();
     this.db.close();
   }

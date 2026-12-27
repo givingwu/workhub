@@ -49,7 +49,10 @@ async function api(action, b) {
   const account = engine.get("account");
   const runs = () => engine.runs().filter((r) => equal(r.account, account));
   if (action === "disconnect") {
-    check(!engine.locks?.size && !runs().some(active), "ACTIVE");
+    check(
+      !engine.deliveries?.size && !engine.locks?.size && !runs().some(active),
+      "ACTIVE",
+    );
     engine.put("account", null);
     engine.previews.clear();
     return {};
@@ -133,10 +136,14 @@ async function api(action, b) {
         : await Promise.all(history.map((r) => flow.detail(r))),
     };
   if (action === "preview") {
-    check(!history.some(active), "ACTIVE");
+    check(
+      !history.some((r) => active(r) || engine.deliveries?.has(r.id)),
+      "ACTIVE",
+    );
     return flow.preview(account, issue, {
       criteria: b.criteria,
       notes: b.notes,
+      publishDraft: !demo && b.publishDraft === true,
       lang: b.lang,
     });
   }

@@ -129,3 +129,26 @@ it("the same stalled role cannot loop by alternating specialists", () => {
   expect(repeatedAssignment(s, "same")?.steps).toEqual(["a", "b"]);
   expect(repeatedAssignment(s, "changed")).toBeUndefined();
 });
+it("requires a baseline before dispatching an implementation for a draft", () => {
+  const state = fixture();
+  state.input.task = JSON.stringify({ baselineRequired: true });
+  state.input.checks = [
+    {
+      id: "test",
+      criterionIds: ["AC-1"],
+      kind: "unit",
+      command: ["node", "test.js"],
+      reports: [],
+    },
+  ];
+  const request = dispatchRequest(state, "review", []);
+  expect(() => request.parse(choice("dispatch:bot-002"))).toThrow();
+  expect(request.parse(choice("check:verifier")).target?.type).toBe(
+    "command.check",
+  );
+  state.cursor = 1;
+  expect(
+    dispatchRequest(state, "review", []).parse(choice("dispatch:bot-002"))
+      .target?.type,
+  ).toBe("ai.implementation");
+});

@@ -168,7 +168,19 @@ const trace = object({
     }),
   ),
 });
+const acceptanceRow = {
+  id: text,
+  expected: text,
+  steps: strings,
+  checks: strings,
+};
 const previewFields = {
+  acceptancePlan: opt(array(object(acceptanceRow))),
+  scope: opt(text),
+  publishDraft: opt(flag),
+  publication: opt(
+    object({ branch: text, files: strings, title: text, previous: opt(text) }),
+  ),
   id: required,
   issue,
   criteria: strings,
@@ -186,6 +198,53 @@ const previewFields = {
 const run = object({
   ...previewFields,
   ...state,
+  delivery: opt(
+    object({
+      status: z.enum([
+        "checking",
+        "pushing",
+        "creating",
+        "draft",
+        "blocked",
+        "unknown",
+      ]),
+      branch: text,
+      commit: opt(text),
+      url: opt(text),
+      reason: opt(text),
+      at: text,
+    }),
+  ),
+  reviewNotes: opt(strings),
+  report: opt(
+    array(
+      object({
+        ...acceptanceRow,
+        result: z.enum(["pass", "fail", "blocked", "untested"]),
+        reason: text,
+        manual: opt(
+          array(
+            object({ at: text, result: text, reason: text, current: flag }),
+          ),
+        ),
+        observations: array(
+          object({
+            id: text,
+            check: text,
+            attempt: text,
+            tree: text,
+            before: flag,
+            passed: flag,
+            exit: maybe(integer),
+            output: text,
+            at: text,
+            artifacts: strings,
+            current: flag,
+          }),
+        ),
+      }),
+    ),
+  ),
   trace: opt(trace),
   engineStatus: opt(text),
   source: opt(text),
@@ -311,6 +370,7 @@ export const contracts = {
       ...target,
       criteria: strings,
       notes: text,
+      publishDraft: opt(flag),
       lang: z.enum(["zh", "en"]),
     }),
     output: object(previewFields),

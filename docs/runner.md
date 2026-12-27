@@ -43,3 +43,64 @@ FlowAgent 仍使用本机 Codex 决策。Research、Fix 和 Review 各保留一�
 FlowAgent 在原 ReAct 循环中结合议题、基准提交的技术栈线索、冻结能力及当前检查记录串行选人。执行时间线中展开分派，点击检查证据可定位到当次尝试。评估前单独记录各任务可接受的执行者，不向模型提供预期答案。系统检查与人工审批不计入 Bot 选人次数。
 
 运行 `pnpm test` 检查配置、审批和证据，运行 `pnpm test:browser` 检查演示工作台交互、预取、骨架屏和错误恢复。真实 CLI 联调请使用独立 WORKHUB_HOME，复制已审核的 checks.json 后再预览。
+
+<a id="delivery"></a>
+
+## 验收报告与草稿交付
+
+在议题的「验收」页按 Run 查看基准检查、复测、复核意见和证据编号，下载独立 HTML。运行记录保存在本机。工作树变化后原始结果保留，当前结论会标明失效。报告和日志只在可信环境下查看，分享前请复核敏感信息。
+
+草稿是可选授权。在本机 WORKHUB_HOME 的 checks.json 中配置完整 Issue URL、每条验收条件对应的步骤、检查、可公开的范围和精确文件名。命令数组不经过 shell，示例中的绝对路径需要替换为实际位置。以下示例检查组件方法，使用模拟的 Vue 引用。它不覆盖排序和完整应用交互。
+
+```json
+{
+  "https://github.com/givingwu/vue-virtualized-table/issues/16": {
+    "scope": "Body scroll events only. Mocked Vue refs. No sorting or full application tests.",
+    "delivery": {
+      "title": "Emit body scroll offsets from the virtualized table",
+      "files": ["src/index.jsx"]
+    },
+    "criteria": [
+      "Body scroll events preserve offsets",
+      "Resizing emits no scroll event"
+    ],
+    "steps": [
+      [
+        "Scroll the body and header separately",
+        "Check the body payload and explicit zero values"
+      ],
+      ["Call onFullTableResize and check notifications and virtual row updates"]
+    ],
+    "checks": [
+      {
+        "id": "scroll",
+        "criterionIds": ["AC-1"],
+        "kind": "unit",
+        "command": [
+          "node",
+          "--permission",
+          "--allow-fs-read=./src/index.jsx",
+          "--allow-fs-read=/path/to/workhub/examples/dispatch/scroll.cjs",
+          "/path/to/workhub/examples/dispatch/scroll.cjs"
+        ]
+      },
+      {
+        "id": "resize",
+        "criterionIds": ["AC-2"],
+        "kind": "unit",
+        "command": [
+          "node",
+          "--permission",
+          "--allow-fs-read=./src/index.jsx",
+          "--allow-fs-read=/path/to/workhub/examples/dispatch/resize.cjs",
+          "/path/to/workhub/examples/dispatch/resize.cjs"
+        ]
+      }
+    ]
+  }
+}
+```
+
+在启动抽屉中选择草稿，核对预览。仅对允许触发 CI 的仓库授权，提前检查流水线是否包含部署、发布包或外部通知。确认后，原 ReAct 引擎先检查基准，再按审批执行修改。独立复核和复测通过后，Runner 用临时 Git 索引创建提交，保留验收工作树，推送到 workhub/issue-编号 并创建 GitHub Draft PR 或 GitLab Draft MR。草稿描述公开范围、条件、提交和运行 ID，不上传原始日志。
+
+后续 Run 可明确授权续接该账号同一草稿，必须以已登记提交为父提交并校验远端现状。已被人工修改的草稿描述、目标分支变更、未知远端结果或外部提交均需要人工核对。重启不重放推送。默认本地任务不因配置文件存在而发布。

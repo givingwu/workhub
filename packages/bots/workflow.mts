@@ -46,6 +46,8 @@ type Preview = {
   versions?: Partial<Record<Role, number>>;
   criteria: string[];
   branch: string;
+  publishDraft?: boolean;
+  publication?: { branch: string; previous?: string };
   notes?: string;
   lang?: string;
 };
@@ -81,6 +83,17 @@ const agent = (
 const checkPlan = z.object({
   // Explicit issue scope replaces the default expansion, including an empty list.
   additionalBotIds: z.array(z.string().min(1)).max(37).optional(),
+  steps: z
+    .array(z.array(z.string().trim().min(1).max(600)).min(1).max(30))
+    .max(30)
+    .optional(),
+  scope: z.string().trim().min(1).max(600).optional(),
+  delivery: z
+    .object({
+      title: z.string().trim().min(1).max(150),
+      files: z.array(z.string().min(1)).min(1).max(100),
+    })
+    .optional(),
   criteria: z.array(z.string()),
   checks: z.array(PlannedCheck),
 });
@@ -130,7 +143,9 @@ export function draft(p: Preview, root: string | null) {
       kind: "remote",
       provider: account.provider.toLowerCase(),
       remoteUrl: "https://" + account.host + "/" + issue.repo + ".git",
-      defaultRef: "refs/heads/" + p.branch,
+      defaultRef:
+        "refs/heads/" +
+        (p.publication?.previous ? p.publication.branch : p.branch),
     },
   };
   return {
@@ -140,6 +155,7 @@ export function draft(p: Preview, root: string | null) {
       url: issue.url,
       title: issue.title,
       description: issue.body,
+      ...(p.publishDraft ? { baselineRequired: true } : {}),
       instructions: p.notes,
       language: p.lang,
     }),

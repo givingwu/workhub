@@ -1,3 +1,6 @@
+import DraftDelivery from "../../components/DraftDelivery";
+import { isDelivering } from "../../utils/delivery.util";
+import RunReport from "../../components/RunReport";
 import { Skeleton } from "@/components/Skeleton";
 import { Timeline } from "@/components/Execution";
 import { useState } from "react";
@@ -62,7 +65,8 @@ export default function Detail({
   } = useQuery({
     ...issueOptions(owner, repo, number),
     refetchInterval: (query) =>
-      query.state.data?.history[0]?.status === "running"
+      query.state.data?.history[0]?.status === "running" ||
+      query.state.data?.history.some(isDelivering)
         ? query.state.error
           ? 8000
           : 12000
@@ -80,6 +84,13 @@ export default function Detail({
     id = q.get("run"),
     latest = data?.history[0],
     selectedRun = id ? data?.history.find((run) => run.id === id) : latest;
+  const tabs = [
+    { id: "overview", label: t("概览", "Overview") },
+    { id: "runs", label: "Workflow Runs · " + (data?.history.length ?? 0) },
+    { id: "changes", label: t("变更", "Changes") },
+    { id: "acceptance", label: t("验收", "Acceptance") },
+    { id: "delivery", label: t("交付", "Delivery") },
+  ];
   const pendingId = selectedRun?.approvals?.find(
     (a) => a.status === "pending",
   )?.id;
@@ -235,27 +246,25 @@ export default function Detail({
             )}
           </div>
           <div className="row flex-wrap bg-tone rounded-lg w-fit p-1 text-[13px]">
-            {["overview", "runs", "changes"].map((v, i) => (
+            {tabs.map(({ id, label }) => (
               <button
-                key={v}
+                key={id}
+                aria-current={tab === id ? "page" : undefined}
                 className={
                   "px-3 py-1.5 rounded-md " +
-                  (tab === v ? "bg-paper shadow-xs" : "text-muted")
+                  (tab === id ? "bg-paper shadow-xs" : "text-muted")
                 }
                 onClick={() =>
                   go({
-                    tab: v,
-                    run: v === "changes" ? selectedRun?.id || "" : "",
+                    tab: id,
+                    run:
+                      id === "overview" || id === "runs"
+                        ? ""
+                        : (selectedRun?.id ?? ""),
                   })
                 }
               >
-                {
-                  [
-                    t("概览", "Overview"),
-                    "Workflow Runs · " + data.history.length,
-                    t("变更", "Changes"),
-                  ][i]
-                }
+                {label}
               </button>
             ))}
           </div>
@@ -297,9 +306,13 @@ export default function Detail({
                 </button>
               ))}
             </div>
+          ) : !data.history.length ? (
+            <p className="hint">
+              {t("此议题暂无运行记录。", "No runs yet for this issue.")}
+            </p>
           ) : !selectedRun ? (
             <p>{message("ACCESS", t)}</p>
-          ) : tab === "changes" ? (
+          ) : ["changes", "acceptance", "delivery"].includes(tab) ? (
             <section className="space-y-3 min-w-0">
               <div className="row flex-wrap">
                 <select
@@ -314,7 +327,7 @@ export default function Detail({
                     </option>
                   ))}
                 </select>
-                {selectedRun.diff && (
+                {tab === "changes" && selectedRun.diff && (
                   <>
                     <a
                       className="btn ml-2"
@@ -330,7 +343,13 @@ export default function Detail({
                   </>
                 )}
               </div>
-              <RunChanges r={selectedRun} t={t} key={selectedRun.id} />
+              {tab === "changes" ? (
+                <RunChanges r={selectedRun} t={t} key={selectedRun.id} />
+              ) : tab === "delivery" ? (
+                <DraftDelivery run={selectedRun} t={t} />
+              ) : (
+                <RunReport run={selectedRun} t={t} key={selectedRun.id} />
+              )}
             </section>
           ) : (
             <>
@@ -476,6 +495,26 @@ export default function Detail({
                   </details>
                   <section className="panel">
                     <h2>{t("验收证据", "Evidence")}</h2>
+                    <div className="row flex-wrap">
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          go({ tab: "acceptance", run: selectedRun.id })
+                        }
+                      >
+                        {t("验收报告", "Acceptance report")}
+                      </button>
+                      <button
+                        className="btn"
+                        onClick={() =>
+                          go({ tab: "delivery", run: selectedRun.id })
+                        }
+                      >
+                        {selectedRun.delivery?.url
+                          ? t("查看草稿", "View draft")
+                          : t("交付详情", "Delivery details")}
+                      </button>
+                    </div>
                     {selectedRun.outcome && (
                       <p
                         className={

@@ -1,6 +1,7 @@
+import { verifyDeliveryStates } from "./delivery-browser.mjs";
 import { chromium } from "@playwright/test";
 import assert from "node:assert/strict";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 const out = "outputs/acceptance/";
 mkdirSync(out, { recursive: true });
 import { spawn } from "node:child_process";
@@ -109,6 +110,24 @@ try {
   await firstFile.waitFor();
   assert.equal(await firstFile.getByRole("checkbox").isChecked(), false);
   await shot("changes");
+  await click("验收");
+  const report = p.getByRole("button", { name: /下载报告/ });
+  await report.waitFor();
+  await p.locator("article details summary").first().click();
+  await p.getByText("reload.html · EUR", { exact: true }).waitFor();
+  await shot("acceptance-mobile");
+  const download = p.waitForEvent("download");
+  await report.click();
+  const file = await download;
+  const html = readFileSync(await file.path(), "utf8");
+  assert.match(html, /reload.html · EUR/);
+  assert.match(html, /Demo · simulated result/);
+  assert.doesNotMatch(html, /保留本次说明|<script/i);
+  await p.setViewportSize({ width: 1440, height: 900 });
+  await shot("acceptance");
+  await click("交付");
+  await p.getByText("本次未授权远程写入。").waitFor();
+  await shot("local-only");
   await click("返回");
   await click("统一退款金额精度");
   await p.getByText("Workflow Runs · 0").waitFor();
@@ -183,6 +202,7 @@ try {
   await p.getByText("Needs attention").first().click();
   await p.getByText("避免支付重试重复扣款").waitFor();
   await shot("queue");
+  await verifyDeliveryStates(p, shot);
   assert.deepEqual(errors, []);
 } finally {
   server.kill();

@@ -1,6 +1,18 @@
 import type { T, State } from "../models/Workspace.model";
 export const message = (code: string, t: T) =>
   ({
+    DRAFT_PLAN: t(
+      "请在本机 checks.json 配置可公开的标题、文件范围、步骤和每项检查，或改为仅本地。",
+      "Set a shareable title, files, steps and checks for all criteria in checks.json, or choose local only.",
+    ),
+    DRAFT_PERMISSION: t(
+      "当前账号不能推送到该仓库，请改为仅本地。",
+      "No push permission. Choose local only.",
+    ),
+    EXISTS: t(
+      "已有任务分支或草稿，请先到仓库核对。",
+      "Check the existing task branch or draft in the repository.",
+    ),
     BOT_POOL: t(
       "额外候选 Bot 已停用、缺失或重复。请核对 Bots 和本机 checks.json 中的 additionalBotIds。",
       "An extra Bot is disabled, missing or duplicated. Check Bots and additionalBotIds in checks.json.",

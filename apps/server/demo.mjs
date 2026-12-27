@@ -110,6 +110,39 @@ export class Demo extends LocalRunner {
 import { randomUUID } from "node:crypto";
 import { digest } from "@workhub/bots/workflow.mts";
 // A fixed UI fixture, with no CLI, Git or model invocation.
+// Only the two built-in demo checks have results. Custom criteria remain untested.
+function demoReport(run, tests) {
+  return run.criteria.map((expected, index) => {
+    const output = tests[index];
+    const id = "AC-" + (index + 1);
+    return {
+      id,
+      expected,
+      result: output ? "pass" : "untested",
+      reason: output ? "Demo · simulated result" : "Demo · no matching check",
+      steps: [],
+      checks: output ? ["demo"] : [],
+      observations: output
+        ? [
+            {
+              id: "demo-" + id,
+              check: "demo",
+              attempt: "demo",
+              tree: run.tree,
+              before: false,
+              passed: true,
+              exit: 0,
+              output,
+              at: run.ended,
+              artifacts: [],
+              current: true,
+            },
+          ]
+        : [],
+    };
+  });
+}
+
 export class DemoStore {
   rows = new Map();
   previews = new Map();
@@ -222,6 +255,9 @@ export class DemoStore {
             })[c] ?? null,
         ),
       });
+      r.freshness = "current";
+      r.snapshot = r.tree;
+      r.report = demoReport(r, r.events.at(-1).tests);
     }
     delete r.pending;
   }

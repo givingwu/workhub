@@ -1,3 +1,4 @@
+import DeliveryPreview from "../DeliveryPreview";
 import { Skeleton } from "@/components/Skeleton";
 import { Button } from "@workhub/ui/button.tsx";
 import { Capability } from "@/components/Execution";
@@ -10,7 +11,6 @@ import {
   type Run,
   type Preview,
   type Api,
-  active,
   key,
 } from "@/models/Workspace.model";
 import { useQuery } from "@tanstack/react-query";
@@ -50,6 +50,7 @@ export default function StartRunDrawer({
   const [criteria, setCriteria] = useState(
       (suggested.length ? suggested : [issue.title]).join("\n"),
     ),
+    [publishDraft, setPublishDraft] = useState(false),
     [notes, setNotes] = useState(""),
     [preview, setPreview] = useState<Preview>(),
     [busy, setBusy] = useState(false),
@@ -93,12 +94,13 @@ export default function StartRunDrawer({
               .map((s) => s.trim())
               .filter(Boolean),
             notes,
+            publishDraft,
           }),
         );
       else if (unknown) {
         const result = await api.issue(target, true);
-        const r = result.history.find((r) => r.id === preview.id || active(r));
-        if (r) created(r);
+        const run = result.history.find((run) => run.id === preview.id);
+        if (run) created(run);
         else {
           setUnknown(false);
           setError("STALE");
@@ -109,7 +111,7 @@ export default function StartRunDrawer({
       const code = (e as Error).message;
       if (
         preview &&
-        !/^(STALE|GIT|BOT(_.*)?|CLAUDE_.*|CODEX_.*|WORKFLOW|ACCESS|AUTH|CLOSED)$/.test(
+        !/^(STALE|DRAFT_PLAN|DRAFT_PERMISSION|EXISTS|ACTIVE|GIT|BOT(_.*)?|CLAUDE_.*|CODEX_.*|WORKFLOW|ACCESS|AUTH|CLOSED)$/.test(
           code,
         )
       )
@@ -171,6 +173,7 @@ export default function StartRunDrawer({
                   {i + 1}.　{s}
                 </p>
               ))}
+              <DeliveryPreview preview={preview} t={t} />
               <p className="whitespace-pre-wrap">{notes}</p>
               <p className="text-warn">
                 {demo
@@ -231,6 +234,30 @@ export default function StartRunDrawer({
                   </div>
                 ))}
               </details>
+              {!demo && (
+                <label className="block font-medium">
+                  {t("交付方式", "Delivery")}
+                  <select
+                    className="mt-2 block w-full"
+                    value={publishDraft ? "draft" : "local"}
+                    onChange={(e) =>
+                      setPublishDraft(e.target.value === "draft")
+                    }
+                  >
+                    <option value="local">{t("仅本地", "Local only")}</option>
+                    <option value="draft">
+                      {t(
+                        "验收后创建或更新草稿",
+                        "Create or update draft after acceptance",
+                      )}{" "}
+                      ·{" "}
+                      {issue.url.startsWith("https://github.com/")
+                        ? "PR"
+                        : "MR"}
+                    </option>
+                  </select>
+                </label>
+              )}
               <label className="block font-medium">
                 {t("补充说明（可选）", "Additional instructions (optional)")}
                 <textarea
