@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 80,
+  "tabWidth": 2,
+  "useTabs": false,
+  "semi": true,
+  "singleQuote": false,
+  "trailingComma": "all",
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "proseWrap": "preserve",
+  "sortPackageJson": false,
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "outputs/**",
+    "**/.tanstack/**",
+    "apps/web/src/routeTree.gen.ts",
+    "pnpm-lock.yaml",
+    "vendor/**",
+    "docs/archive/**",
+    "docs/PRD.md",
+    "docs/PRD.html"
+  ]
+}

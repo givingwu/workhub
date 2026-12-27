@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@source "../../../packages/ui";
+@theme inline {
+  --color-paper: var(--paper);
+  --color-wash: var(--wash);
+  --color-tone: var(--tone);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-info: var(--info);
+  --color-bad: var(--bad);
+}
+@layer base {
+  :root {
+    --paper: white;
+    --wash: #fafafa;
+    --tone: #f5f5f5;
+    --line: #e5e5e5;
+    --ink: #171717;
+    --muted: #666;
+    --good: #047857;
+    --warn: #b45309;
+    --info: #2459da;
+    --bad: #cc2626;
+  }
+  :root.dark {
+    color-scheme: dark;
+    --paper: #171717;
+    --wash: #101010;
+    --tone: #262626;
+    --line: #363636;
+    --ink: #f5f5f5;
+    --muted: #aaa;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --info: #82adff;
+    --bad: #fb7979;
+  }
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply text-ink bg-paper text-sm;
+  }
+  svg {
+    @apply shrink-0 size-4;
+    stroke-width: 1.65;
+  }
+  button,
+  a {
+    @apply cursor-pointer hover:opacity-75 disabled:opacity-50 disabled:cursor-wait;
+  }
+  input,
+  textarea,
+  select {
+    @apply bg-paper rounded-lg border shadow-xs px-3 py-2 min-w-0;
+  }
+  h1 {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+  h2 {
+    @apply font-semibold text-base;
+  }
+  summary {
+    @apply cursor-pointer font-medium;
+  }
+  pre {
+    @apply text-xs p-3 bg-tone rounded-lg whitespace-pre-wrap break-all;
+  }
+  dialog {
+    @apply bg-paper text-ink ml-auto h-dvh max-h-dvh w-[550px] max-w-full;
+  }
+  dialog::backdrop {
+    background: #0005;
+  }
+}
+@layer components {
+  .btn,
+  .primary {
+    @apply inline-flex items-center justify-center gap-2 border bg-paper shadow-xs rounded-lg px-3 min-h-9 py-1.5 font-medium text-[13px] hover:bg-tone hover:opacity-100;
+  }
+  .primary {
+    @apply bg-ink text-paper border-ink hover:bg-ink hover:opacity-85;
+  }
+  .panel {
+    @apply bg-paper border rounded-xl p-5 space-y-4 min-w-0;
+  }
+  .row {
+    @apply flex items-center gap-2;
+  }
+  .nav {
+    @apply flex items-center gap-2.5 px-3 min-h-9 w-full text-left hover:bg-tone rounded-md;
+  }
+  .hint {
+    @apply text-muted text-xs;
+  }
+}

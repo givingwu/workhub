@@ -1,0 +1,20 @@
+{
+  "name": "@workhub/runner",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/bots": "workspace:*",
+    "@workhub/contracts": "workspace:*",
+    "@workhub/database": "workspace:*",
+    "@workhub/flowagent": "workspace:*",
+    "@workhub/git": "workspace:*",
+    "@workhub/providers": "workspace:*",
+    "@workhub/runtimes": "workspace:*",
+    "@workhub/tools": "workspace:*",
+    "@workhub/verification": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

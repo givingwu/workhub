@@ -1,0 +1,11 @@
+{
+  "name": "@workhub/contracts",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

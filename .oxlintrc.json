@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react"],
+  "categories": {
+    "correctness": "error"
+  },
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/coverage/**",
+    "outputs/**",
+    "**/.tanstack/**",
+    "vendor/**",
+    "apps/web/src/routeTree.gen.ts"
+  ],
+  "rules": {
+    "react/set-state-in-effect": "error"
+  }
+}

@@ -1,0 +1,147 @@
+import type { T, State } from "../models/Workspace.model";
+export const message = (code: string, t: T) =>
+  ({
+    BOT_POOL: t(
+      "额外候选 Bot 已停用、缺失或重复。请核对 Bots 和本机 checks.json 中的 additionalBotIds。",
+      "An extra Bot is disabled, missing or duplicated. Check Bots and additionalBotIds in checks.json.",
+    ),
+    BOT_POLICY: t(
+      "只允许已许可的 Skill 与只读 MCP 工具，请检查绑定。",
+      "Select only approved skills and read-only MCP tools.",
+    ),
+    BOT_MCP: t(
+      "无法使用 workhub.node_version，请检查 Runner 安装后重试。",
+      "Check the Runner installation for workhub.node_version and retry.",
+    ),
+    BOT_STALE: t(
+      "配置已被修改，请重新加载后再编辑。",
+      "Configuration changed. Reload before editing.",
+    ),
+    TimeoutError: t(
+      "请求超时，请检查连接并重试。",
+      "Request timed out. Check your connection and retry.",
+    ),
+    TypeError: t(
+      "无法连接本地工作台，请检查服务后重试。",
+      "Cannot reach Workhub. Check the service and retry.",
+    ),
+    BOT_DISABLED: t(
+      "已停用，启用后才能执行。",
+      "Disabled. Enable this Bot to run it.",
+    ),
+    BOT_BINDING: t(
+      "默认 Bot 已停用或删除，请在 Bots 中重新指定默认项。",
+      "Default Bot disabled or deleted. Choose another default in Bots.",
+    ),
+    CLAUDE_MISSING: t(
+      "未安装 Claude Code，请安装或切换为 Codex。",
+      "Install Claude Code or switch to Codex.",
+    ),
+    CLAUDE_LOGIN: t(
+      "请运行 claude auth login 或切换为 Codex。",
+      "Run claude auth login or switch to Codex.",
+    ),
+    INVALID_RESPONSE: t(
+      "服务返回的数据格式异常，请重新加载。",
+      "Unexpected server response. Please reload.",
+    ),
+    HOST: t(
+      "只填写主机名或 HTTPS 实例地址，不含路径、账号、参数或端口。",
+      "Use a hostname or HTTPS origin without credentials, path, port or query.",
+    ),
+    GITLAB_AUTH: t(
+      "请先用 glab 登录此实例，并检查 API 主机和 HTTPS 配置。",
+      "Sign into this instance with glab and verify its API host and HTTPS settings.",
+    ),
+    AUTH: t(
+      "请在本机登录 CLI 或重新绑定账号",
+      "Sign into the CLI or reconnect",
+    ),
+    ACCESS: t("无法加载，请检查仓库权限", "Check repository permissions"),
+    LINK: t(
+      "请粘贴当前主机的 HTTPS 仓库或议题链接，不含凭据或参数",
+      "Use an HTTPS repository or issue URL on this host without credentials or parameters",
+    ),
+    CODEX_MISSING: t(
+      "分析、修复、复核不可用。本机找不到 Codex CLI，请检查安装和 Runner 路径",
+      "Research, Fix and Review require Codex CLI. Check installation and runner PATH.",
+    ),
+    CODEX_LOGIN: t(
+      "分析、修复、复核不可用。Codex 未登录，请在 Runner 上运行 codex login 后重试",
+      "Research, Fix and Review require sign-in. Run codex login and retry.",
+    ),
+    BOT_CONFIG: t(
+      "检查 Bots 的名称与角色指令，指令不能为空",
+      "Check Bot names and provide non-empty instructions.",
+    ),
+    BOT_RESEARCH: t(
+      "Research 缺少角色指令，请在 Bots 中补充",
+      "Configure Research in Bots.",
+    ),
+    BOT_FIX: t("Fix 缺少角色指令，请在 Bots 中补充", "Configure Fix in Bots."),
+    BOT_REVIEW: t(
+      "Review 缺少角色指令，请在 Bots 中补充",
+      "Configure Review in Bots.",
+    ),
+    WORKFLOW: t(
+      "工作流预检失败，请检查 Runner 的 checks.json 和 Bot 权限",
+      "Preflight failed. Check runner checks.json and Bot permissions.",
+    ),
+    BOT: t(
+      "分析、修复和复核需要 Codex CLI，请安装后重试",
+      "Install Codex CLI for research, fix and review",
+    ),
+    GIT: t(
+      "无法为分析、修复和复核准备工作树。请检查 Git HTTPS 仓库读取权限和默认分支，再重新预览。",
+      "Research, Fix and Review need a checkout. Check Git HTTPS read access and the default branch, then preview again.",
+    ),
+    ACTIVE: t(
+      "已有活动运行，请先查看或停止",
+      "View or stop the active run first",
+    ),
+    STALE: t(
+      "快照已变化或已过期，请重新预览",
+      "Snapshot changed or expired. Preview again",
+    ),
+    RUNTIME: t(
+      "请检查 Codex 登录状态和模型可用性",
+      "Check Codex sign-in and model availability",
+    ),
+    RESTART: t(
+      "服务重启，操作结果待核实",
+      "Service restarted. Check the last action",
+    ),
+    STOP: t("用户已停止，请核对最后一步", "Stopped. Check the last action"),
+    REJECT: t("已拒绝，未应用此补丁", "Rejected. Patch skipped"),
+    BUDGET: t("已达执行上限", "Execution limit reached"),
+    REVIEW: t("缺少当前快照复核", "Current snapshot needs review"),
+    BLOCKED: t("没有合规的下一步", "No allowed next step"),
+    CRITERIA: t("请填写 1 至 30 条验收条件", "Provide 1–30 criteria"),
+    RUNNER: t(
+      "请检查本机 Codex 与运行记录",
+      "Check local Codex and run history",
+    ),
+  })[code] ||
+  t("操作失败，请检查本地服务后重试", "Check local service and retry");
+export function status(
+  r: Pick<State, "seen" | "status" | "step" | "outcome"> | undefined,
+  t: T,
+) {
+  return !r
+    ? t("暂无运行", "No runs")
+    : r.seen
+      ? t("上次运行已查看", "Viewed")
+      : {
+          approval: t("等待审批", "Approval required"),
+          running: t("正在执行", "Running") + " · " + r.step,
+          review:
+            r.outcome === "pass"
+              ? t("验收通过", "Passed")
+              : r.outcome === "fail"
+                ? t("验收未通过", "Failed")
+                : t("待复核", "Review result"),
+          interrupted: t("执行中断", "Interrupted"),
+          rejected: t("已拒绝", "Declined"),
+          failed: t("执行失败", "Failed"),
+        }[r.status] || r.status;
+}

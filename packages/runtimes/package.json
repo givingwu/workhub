@@ -1,0 +1,12 @@
+{
+  "name": "@workhub/runtimes",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/contracts": "workspace:*",
+    "@workhub/tools": "workspace:*"
+  }
+}

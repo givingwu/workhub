@@ -1,0 +1,474 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Workhub 2.0 · PRD v0.3</title><style>
+*{box-sizing:border-box}html{scroll-padding:20px}body{margin:0;color:#202a26;background:#f5f7f5;font:16px/1.85 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}header{background:#17231f;color:white;display:flex;justify-content:space-between;align-items:center;padding:15px 5%;font-size:18px}header b:before{content:"↗";display:inline-block;text-align:center;background:#c0ed70;color:#182118;width:32px;margin-right:12px;border-radius:9px}small{color:#c0ed70;letter-spacing:2px;font-size:12px}.page{margin:30px auto;max-width:1280px;padding:0 24px;display:grid;grid-template-columns:245px minmax(0,1fr);gap:30px}nav{position:sticky;top:25px;align-self:start}nav a{display:block;padding:9px;color:#48524b;text-decoration:none;border-radius:8px;font-size:14px}nav a:hover,nav a:focus{background:#e2f4c2;color:#263d15}main{background:white;padding:34px 5%;border:1px solid #e2e8e3;border-radius:16px;overflow-wrap:anywhere}h1{font-size:34px;line-height:1.4;margin:0}h1+p{color:#627065;font-size:14px}h2{border-top:1px solid #dce4de;padding-top:30px;margin:48px 0 20px;font-size:23px;line-height:1.5}h3{font-size:18px;margin:28px 0 8px}blockquote{margin:24px 0;background:#eff8de;border-left:4px solid #8bba3e;padding:5px 24px;font-size:18px}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.7;margin:18px 0}th,td{padding:12px 13px;border-bottom:1px solid #dfe6e0;text-align:left;vertical-align:top}th{background:#eff3ef}td:first-child{font-weight:600;min-width:90px;width:21%}tr{break-inside:avoid}code{font-size:14px;background:#edf3ed;padding:3px}
+@media(max-width:900px){.page{display:block;padding:0 10px;margin:12px auto}nav{position:static;display:flex;overflow:auto;margin-bottom:10px}nav a{white-space:nowrap}main{padding:22px 15px}h1{font-size:26px}h2{font-size:21px}blockquote{font-size:16px;padding:4px 12px}table,tbody,tr,td{display:block}thead{display:none}td,td:first-child{width:auto;border:0;padding:4px 10px}td:first-child{background:#eff3ef;padding:9px 10px}tr{margin-bottom:14px}td:not(:first-child):before{content:attr(data-label);display:block;color:#5c6f62;font-size:12px}}
+@media print{nav,header{display:none}.page{display:block;padding:0;margin:0}main{border:0;padding:0}h2,h3{break-after:avoid}}
+</style><header><b>Workhub</b><small>2.0 / MVP</small></header><div class="page"><nav aria-label="章节目录"><a href="#s1">01　这版产品解决什么问题</a><a href="#s2">02　用一条 Issue 走完产品</a><a href="#s3">03　用户从哪里进入</a><a href="#s4">04　FlowAgent 如何调度 Bots</a><a href="#s5">05　在哪里看工作流和运行记录</a><a href="#s6">06　状态、审批与恢复</a><a href="#s7">07　交付范围与验收</a><a href="#s8">08　两项待确认决策</a><a href="#s9">附录　Pen Dev 设计交接</a></nav><main><h1>Workhub 2.0 产品需求文档</h1>
+<p><strong>MVP 评审稿 v0.3　｜　产品 · 设计 · 研发 · 测试</strong></p>
+<blockquote>
+<p>打开看板，找到分配给我的 Issue，点击 Start run。FlowAgent 安排工作。需要我做决定时，Workhub 告诉我原因。工作结束后，我可以逐项核对结果。</p>
+</blockquote>
+<h2 id="s1">01　这版产品解决什么问题</h2>
+<p>开发者每天在多个仓库之间切换。要把一个 Issue 交给 AI，往往还要复制需求、指定仓库、选择工具，最后再从聊天和终端里找出改了什么、有没有验证。Workhub 把这些信息留在同一条 Issue 下。</p>
+<p><strong>首批用户</strong>是用 GitHub 或 GitLab 管理任务、在本机运行 AI 编程工具的开发者。首版支持一个本地工作区、一位操作者、一个已绑定账号和多个仓库。</p>
+<table>
+<thead>
+<tr>
+<th>已确定的产品决策</th>
+<th>用户能看到的变化</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Issue 是唯一任务入口</td>
+<td>绑定后直接进看板，默认只看分配给自己的议题。无需手动创建 Project</td>
+</tr>
+<tr>
+<td>FlowAgent 负责调度</td>
+<td>复用现有 ReAct 编排能力。启动时无需挑选 Bot、Runtime 或 Workflow</td>
+</tr>
+<tr>
+<td>执行角色统一称为 Bots</td>
+<td>单个执行者称为 Bot。FlowAgent 是内置调度者，不出现在候选 Bot 中</td>
+</tr>
+<tr>
+<td>保留每次 Workflow Run</td>
+<td>从 Issue 打开 Flow runs，查看这次执行用了哪些步骤、由谁执行、依据是什么</td>
+</tr>
+</tbody></table>
+<p><strong>本次请评审两个默认规则。</strong> 建议同一 Issue 同时最多有一个活动 Run，建议由用户在代码托管平台关闭 Issue。下文按这两个建议描述，取舍见第 08 节。</p>
+<h2 id="s2">02　用一条 Issue 走完产品</h2>
+<p>以下以 <code>payments-web #248</code>「刷新后保留所选币种」为例。编号、步骤和结果均为交互示例。</p>
+<h3>第一步　找到任务</h3>
+<p>首次打开选择 GitHub 或 GitLab，验证本机已登录的账号后进入 <strong>Issues</strong>。默认范围为 <strong>All projects × Assigned to me</strong>。开发者可以直接点开 #248，也可以粘贴同事发来的 Issue 链接。即使这条 Issue 没分配给自己，有读取权限也能打开。</p>
+<h3>第二步　确认要交付什么</h3>
+<p>开发者看到原始描述、仓库和历史运行，点击 <strong>Start run</strong>。抽屉展示以下内容。</p>
+<table>
+<thead>
+<tr>
+<th>启动抽屉</th>
+<th>示例内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>任务</td>
+<td>payments-web #248 · 刷新后保留所选币种</td>
+</tr>
+<tr>
+<td>执行方式</td>
+<td>FlowAgent · 自动分派</td>
+</tr>
+<tr>
+<td>补充说明（可选）</td>
+<td>请覆盖 EUR 和 JPY，保持购物车商品不变</td>
+</tr>
+<tr>
+<td>建议验收条件（可编辑）</td>
+<td>① 刷新后保留币种　② 金额按所选币种重新计算　③ 商品与数量不变</td>
+</tr>
+<tr>
+<td>执行范围（可展开）</td>
+<td>基准分支及提交、隔离工作树、可用工具、需要另行批准的操作</td>
+</tr>
+<tr>
+<td>操作</td>
+<td>取消　／　预览并确认</td>
+</tr>
+</tbody></table>
+<p>预览解析实际提交并检查运行环境。开发者确认后才创建 Run。若建议已满足要求，用户无需填写任何字段。无法生成有效条件时，只要求补充至少一条可判断的验收条件。</p>
+<h3>第三步　知道现在发生了什么</h3>
+<p>看板上的 #248 进入「进行中」。打开 <strong>Issue → Flow runs → A2F9</strong>，默认看到本次真实发生的步骤。下面示例中的前三轮已经结束，第四轮尚未执行。</p>
+<table>
+<thead>
+<tr>
+<th>轮次</th>
+<th>执行者</th>
+<th>动作与依据</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>01</td>
+<td>分析 Bot</td>
+<td>定位刷新后默认币种覆盖用户选择的位置</td>
+<td>已完成</td>
+</tr>
+<tr>
+<td>02</td>
+<td>实现 Bot</td>
+<td>修改初始化逻辑，生成代码差异</td>
+<td>已完成</td>
+</tr>
+<tr>
+<td>03</td>
+<td>系统检查</td>
+<td>EUR 用例通过，JPY 金额取整用例失败</td>
+<td>已完成，有失败项</td>
+</tr>
+<tr>
+<td>04</td>
+<td>实现 Bot</td>
+<td>根据 JPY 失败记录修正取整逻辑，请求新的写入授权</td>
+<td>等待批准</td>
+</tr>
+</tbody></table>
+<p>开发者在 <strong>Needs attention</strong> 查看失败用例、拟修改范围和影响，批准后才允许该次写入。后续验证追加到同一个 Run。第一次失败记录仍可打开。</p>
+<h3>第四步　判断能否交付</h3>
+<p>运行结束后，Issue 卡片提示「待验收」。开发者可以逐条核对证据。例如，币种保留和金额计算已有测试报告，购物车数量仍缺少证据，结果页就明确显示 <strong>2 项通过、1 项未验证</strong>。用户可查看 Diff、补充要求并发起新 Run，或返回平台处理 Issue。查看结果不会改变远程状态。</p>
+<h2 id="s3">03　用户从哪里进入</h2>
+<table>
+<thead>
+<tr>
+<th>位置</th>
+<th>默认内容</th>
+<th>主要操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Issues</td>
+<td>跨项目看板、本人筛选、最近一次 Run</td>
+<td>切换列表、筛选、搜索、粘贴 URL、打开 Issue</td>
+</tr>
+<tr>
+<td>Needs attention</td>
+<td>按 Issue 去重的待审批、失败、中断及待验收事项</td>
+<td>直达关联 Run 的具体步骤或验收项</td>
+</tr>
+<tr>
+<td>Projects</td>
+<td>侧栏展示账号可访问的仓库</td>
+<td>点击仓库缩小范围，返回 All projects 恢复跨仓库视图</td>
+</tr>
+<tr>
+<td>Bots</td>
+<td>各 Bot 的用途、技能、权限、运行环境、可用状态</td>
+<td>检查配置、修复不可用的执行环境</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td>账号、运行环境、语言、主题、历史记录</td>
+<td>重新绑定、调整偏好、查看或导出旧记录</td>
+</tr>
+</tbody></table>
+<p>Issue 详情使用三个标签页。<strong>Overview</strong> 展示平台原文、当前状态和下一步。<strong>Flow runs</strong> 按时间倒序列出运行记录。<strong>Changes</strong> 按 Run 分组展示差异和产物，默认选择最近一次，可明确切换历史版本。</p>
+<p>移除一级 Chat、Workflows、Runs 以及手工创建项目入口。旧 Run 链接继续可读；未关联 Issue 的旧记录放在设置中。旧入口不再允许绕过 Issue 新建任务。需要新建 Issue 时可前往平台，创建后粘贴链接返回。</p>
+<h3>URL 与筛选规则</h3>
+<table>
+<thead>
+<tr>
+<th>进入方式</th>
+<th>预期行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>打开首页</td>
+<td>未绑定时显示绑定页，已绑定时进入跨项目本人看板</td>
+</tr>
+<tr>
+<td>点击侧栏仓库</td>
+<td>保留当前负责人范围和看板或列表视图</td>
+</tr>
+<tr>
+<td>粘贴仓库或议题列表 URL</td>
+<td>打开该项目的所有人视图，明确展示当前范围，允许切回本人</td>
+</tr>
+<tr>
+<td>粘贴单条 Issue URL</td>
+<td>在当前绑定主机及权限范围内直达详情；若未绑定，成功绑定后继续打开原目标</td>
+</tr>
+<tr>
+<td>打开 Workhub 分享链接</td>
+<td>恢复项目、负责人范围、视图和目标 Issue 或 Run。无权限时不展示缓存正文</td>
+</tr>
+<tr>
+<td>从详情返回</td>
+<td>恢复来源筛选、已加载页和浏览位置。无来源历史时返回对应项目看板</td>
+</tr>
+</tbody></table>
+<p>支持 GitLab 子组路径，按平台、主机、仓库和项目内编号识别 Issue。不同仓库的同号议题严格分开。仓库更名或议题转移后无法可靠匹配时，保留原引用并提示核对。拒绝带凭据或主机不匹配的地址。</p>
+<p>跨项目数据分页加载。搜索范围明确为已加载的议题，页数未穷尽时不将已加载数量标成总数。无本人任务、搜索无结果、仓库无权限、部分项目加载失败分别提供切换范围、清空搜索、检查权限或单独重试。</p>
+<h2 id="s4">04　FlowAgent 如何调度 Bots</h2>
+<p><strong>FlowAgent 就是 Workhub 已有的 ReAct 编排者。</strong> 它读取本轮结果和可用证据，在工作流允许的步骤中选择下一步。系统检查权限、预算和审批条件，通过后才调用该步骤绑定的 Bot 或系统工具。</p>
+<table>
+<thead>
+<tr>
+<th>角色</th>
+<th>负责的事</th>
+<th>边界</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>FlowAgent</td>
+<td>观察结果、选择下一步、根据失败证据调整路径、判断何时停止</td>
+<td>不能扩大权限、绕过审批或把缺失证据判为通过</td>
+</tr>
+<tr>
+<td>Bot</td>
+<td>执行分析、实现或独立复核等具体步骤</td>
+<td>只使用该步骤授权的技能、工具和运行环境</td>
+</tr>
+<tr>
+<td>Workflow</td>
+<td>保存可用步骤、Bot 绑定、权限、执行预算及停止条件</td>
+<td>启动时冻结，运行中只读</td>
+</tr>
+<tr>
+<td>Run</td>
+<td>记录一次执行的输入、每次尝试、审批、变更和证据</td>
+<td>一次运行可以经过多个 Bot，切换步骤不生成新 Run</td>
+</tr>
+</tbody></table>
+<p><strong>MVP 的自动分派方式</strong>是 FlowAgent 选步骤，步骤绑定决定执行 Bot。第一次启动也无需手动配置个人默认 Bot。已有多个同类 Bot 时按本次冻结的绑定执行。系统检查、产物汇总等没有 Bot 参与的步骤直接标注「系统」。</p>
+<p>必需 Bot 不可用时，启动前指出受影响的步骤、缺少的配置和修复入口。保留用户输入，修复后重新预览。运行途中出现同类问题则保留现场并提示处理。达到预算上限或没有合规下一步时停止自动推进，显示已完成工作和阻塞原因。</p>
+<h2 id="s5">05　在哪里看工作流和运行记录</h2>
+<p><strong>Flow runs 是每条 Issue 下的工作流运行历史。</strong> 一条 Issue 可以有多次 Run，每次 Run 有独立的输入、工作流版本和证据。每行展示 Run ID、工作流名称与版本、当前步骤、实际执行者、时间和结果。看板上的最近运行可直接打开详情。</p>
+<table>
+<thead>
+<tr>
+<th>Run 详情区域</th>
+<th>回答的问题</th>
+<th>展示内容</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>顶部摘要</td>
+<td>这是哪一次？</td>
+<td>来源 Issue、Run ID、工作流版本、FlowAgent 模式、起止时间、状态和主操作</td>
+</tr>
+<tr>
+<td>执行时间线（默认）</td>
+<td>刚刚做了什么？</td>
+<td>按实际顺序列出调度轮次、步骤尝试、Bot 或系统、耗时、状态和证据链接</td>
+</tr>
+<tr>
+<td>工作流快照（展开）</td>
+<td>这次允许怎样执行？</td>
+<td>启动时的步骤集合、Bot 绑定、Runtime、权限、预算、基准提交，标明哪些步骤实际执行过</td>
+</tr>
+<tr>
+<td>步骤详情</td>
+<td>为什么停在这里？</td>
+<td>可公开的决策依据、具体操作、输入摘要、输出、日志、审批和受影响文件</td>
+</tr>
+<tr>
+<td>验收结果</td>
+<td>哪些要求有证据？</td>
+<td>逐条显示通过、失败或未验证，链接到对应尝试、代码快照与产物</td>
+</tr>
+</tbody></table>
+<p>动态执行不预设固定总步数，展示当前动作和已完成次数。重复执行同一步时保留每次尝试及原因。工作流可用步骤与实际执行轨迹分开展示。历史固定流程按原版本及真实记录回放，不补造 ReAct 轮次。</p>
+<p>创建时冻结 Issue 原文、补充说明、验收条件、仓库提交、工作流版本、Bot 绑定及运行配置。后续平台编辑不改写旧 Run。再次运行须重新预览，生成新 ID 并链接来源 Run。新提交上的验收结论不能直接沿用旧快照的通过结果。</p>
+<h2 id="s6">06　状态、审批与恢复</h2>
+<p>远程平台决定 Issue 的开放或关闭。Workhub 记录 Run 状态和本地待处理项。以下规则从上往下匹配，每条 Issue 只占一个看板位置。</p>
+<table>
+<thead>
+<tr>
+<th>优先级</th>
+<th>看板列</th>
+<th>进入条件</th>
+<th>主操作</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1</td>
+<td>待处理</td>
+<td>等待批准、未处理失败或中断、待验收，或远程已关闭但仍有活动运行</td>
+<td>查看最紧急事项</td>
+</tr>
+<tr>
+<td>2</td>
+<td>已关闭</td>
+<td>平台已关闭且无待处理事项</td>
+<td>查看历史</td>
+</tr>
+<tr>
+<td>3</td>
+<td>进行中</td>
+<td>有排队或执行中的 Run</td>
+<td>查看运行、停止</td>
+</tr>
+<tr>
+<td>4</td>
+<td>待开始</td>
+<td>其余开放议题</td>
+<td>启动或再次运行</td>
+</tr>
+</tbody></table>
+<p><strong>Needs attention</strong> 与看板待处理列共用判断规则。一个 Issue 有多项提醒时只计一次，先展示阻塞执行的请求。展开后可逐项处理。已查看仅清除对应本地提醒，不等于验收通过。平台已关闭的议题默认不能发起新 Run。</p>
+<table>
+<thead>
+<tr>
+<th>触发情况</th>
+<th>必须发生的行为</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>需要批准</td>
+<td>展示操作、原因、目标目录、影响、可查看的差异及拒绝后果。审批绑定操作摘要、运行修订号和工作树快照</td>
+</tr>
+<tr>
+<td>拒绝或快照已变</td>
+<td>不执行原操作。保留决定或失效原因；若仍需执行，必须重新请求确认</td>
+</tr>
+<tr>
+<td>连续点击或请求超时</td>
+<td>同一创建请求只产生一个 Run。结果未知先查询已有记录，不自动重发</td>
+</tr>
+<tr>
+<td>服务重启、用户停止或操作中断</td>
+<td>保留现场和已知结果，标记不确定的操作。不得自动重放有副作用的步骤</td>
+</tr>
+<tr>
+<td>账号变化或解绑</td>
+<td>停止读取旧身份数据，清除当前平台视图，提示重新绑定。保留本地运行记录并提示仍在进行的任务</td>
+</tr>
+<tr>
+<td>仓库能读议题但不能拉取代码</td>
+<td>保留议题浏览，在预览中提示 Git 访问问题，不创建空 Run</td>
+</tr>
+</tbody></table>
+<p>议题正文、评论和仓库文件均作为不可信输入，不能授予执行权限。URL、日志、指标和导出材料不得带入凭据。界面只呈现公开决策摘要、操作和证据。</p>
+<h2 id="s7">07　交付范围与验收</h2>
+<p><strong>已有基础</strong>　当前独立工作树已有本机 gh / glab 账号读取、项目与议题浏览、从 Issue 进入旧启动表单、Run 回链、审批与证据机制。已有 ReAct 引擎可按观察结果选择已声明步骤。旧启动页仍要求选择工作流，尚未完成本稿描述的默认启动体验。</p>
+<p><strong>本轮 P0</strong>　收敛入口，接入 FlowAgent 默认调度，建立 Bot 可用性检查、工作流快照与执行时间线的对应关系，打通集中审批、验收与再次运行。覆盖中英文、明暗主题、桌面和窄屏。</p>
+<p><strong>本轮不做</strong>　多账号混合看板、本地独立任务、手工工作流编辑器、多 Bot 并行协作、自动推送、创建或合并 PR/MR、部署、回写或关闭远程 Issue。PR 评审与环境验证尚无可靠来源，首版不展示推断出的交付状态。</p>
+<h3>发布验收清单</h3>
+<p>以下为目标验收条件，尚未视为实测通过。</p>
+<table>
+<thead>
+<tr>
+<th>编号</th>
+<th>场景</th>
+<th>通过条件</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>A01</td>
+<td>首次绑定及再次打开</td>
+<td>验证账号后默认展示本人议题，刷新不重复绑定。失效时可重新连接</td>
+</tr>
+<tr>
+<td>A02</td>
+<td>跨项目与 URL</td>
+<td>可打开 GitHub 仓库、GitLab 子组、列表和 Issue 链接。非本人议题可在有权限时直达，PR 不混入</td>
+</tr>
+<tr>
+<td>A03</td>
+<td>分页、错误与返回</td>
+<td>部分加载失败不显示假空态。重试成功，从详情返回恢复范围、页数及位置</td>
+</tr>
+<tr>
+<td>A04</td>
+<td>两个项目都有 #248</td>
+<td>各自的 Run、审批和产物不串联</td>
+</tr>
+<tr>
+<td>A05</td>
+<td>多个 Bot 可用，无个人默认值</td>
+<td>用户不选 Bot、Workflow、Runtime 即可预览，确认后只生成一个 Run</td>
+</tr>
+<tr>
+<td>A06</td>
+<td>缺少 Bot 或运行环境</td>
+<td>明确指出受影响步骤。修复后保留输入并重新预览</td>
+</tr>
+<tr>
+<td>A07</td>
+<td>同一步骤因验证失败再次执行</td>
+<td>时间线同时保留两次尝试、各自的执行者、触发原因和结果</td>
+</tr>
+<tr>
+<td>A08</td>
+<td>审批后代码变化或重复点击</td>
+<td>过期批准不能生效，相同操作不会重复执行</td>
+</tr>
+<tr>
+<td>A09</td>
+<td>停止、超时或服务重启</td>
+<td>不自动恢复有副作用的操作，用户可定位最后确认的步骤</td>
+</tr>
+<tr>
+<td>A10</td>
+<td>有条件缺少证据</td>
+<td>标明未验证，不能显示全部通过。旧快照的证据不冒充当前结果</td>
+</tr>
+<tr>
+<td>A11</td>
+<td>同一议题连续运行两次</td>
+<td>新旧 ID 独立，可追溯工作流版本、Bot、内容和差异，旧记录不可变</td>
+</tr>
+<tr>
+<td>A12</td>
+<td>旧链接与新版导航</td>
+<td>历史记录可读，新任务只能从 Issue 发起。中英文入口统一使用 Bots 与 FlowAgent</td>
+</tr>
+<tr>
+<td>A13</td>
+<td>移动端处理审批</td>
+<td>可读完整操作和影响，批准与拒绝均可触达，返回后状态一致</td>
+</tr>
+</tbody></table>
+<p><strong>发布前实测</strong>　分别用获准的 GitHub、GitLab 测试仓库验证绑定、分页和权限；至少一次使用真实 Runtime 从 Issue 启动，经历人工审批并回看证据。模拟账号、模拟模型、真实平台和真实模型分别记录。不得把隔离测试计为真实联调通过。</p>
+<p><strong>首轮观察指标</strong>　记录打开 Issue 到创建首个 Run 的中位耗时、启动抽屉到成功创建的转化率、逐条具备可追溯证据的运行占比。试用后确定体验目标。重复执行、过期授权生效和未经确认的受限操作均为发布阻断项。</p>
+<h2 id="s8">08　两项待确认决策</h2>
+<table>
+<thead>
+<tr>
+<th>决策</th>
+<th>建议默认值</th>
+<th>取舍</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>同一 Issue 可以同时运行几次？</td>
+<td>同时仅一个活动 Run，排队和待审批都占用名额。再次点击打开已有 Run</td>
+<td>避免冲突和重复审批，首版无法并行比较两种实现</td>
+</tr>
+<tr>
+<td>谁关闭 Issue？</td>
+<td>用户在 GitHub 或 GitLab 关闭，Workhub 刷新后同步</td>
+<td>保留平台作为状态来源，用户验收后需要回平台完成关闭</td>
+</tr>
+</tbody></table>
+<p>若接受上述默认值，首版可用以下路径进行整体验收。</p>
+<p><strong>绑定账号 → 本人看板 → 打开 Issue → 确认启动 → FlowAgent 调度 Bots → 人工审批 → 检查证据 → 返回 Issue。</strong></p>
+<h2 id="s9">附录　Pen Dev 设计交接</h2>
+<table>
+<thead>
+<tr>
+<th>页面</th>
+<th>参考节点</th>
+<th>新稿重点</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>跨项目看板、列表</td>
+<td>mREe6、E6Uuz</td>
+<td>本人筛选、四列状态、最近一次运行</td>
+</tr>
+<tr>
+<td>项目切换、明暗主题</td>
+<td>cyN2w、jV8W0、iX3YC、Eo2OG</td>
+<td>自动同步仓库，去掉手建项目</td>
+</tr>
+<tr>
+<td>启动抽屉</td>
+<td>hnxBV、rlvxG、nBvuT</td>
+<td>展示自动分派与验收摘要，移除三个选择器</td>
+</tr>
+<tr>
+<td>Issue 详情</td>
+<td>WhVOX、Suc2Q</td>
+<td>保留 Flow runs，按 Run 查看变更，隐藏未接入的 PR 动作</td>
+</tr>
+<tr>
+<td>运行与审批</td>
+<td>VWqP4、lPLod</td>
+<td>时间线优先、工作流快照可展开、审批展示具体影响</td>
+</tr>
+<tr>
+<td>待处理</td>
+<td>wbe5Z</td>
+<td>按 Issue 去重，直达阻塞步骤</td>
+</tr>
+</tbody></table>
+<p>需要补画首次绑定、Bot 不可用、零任务、部分项目加载失败和验收证据不完整五种状态。</p>
+</main></div><script>for(const t of document.querySelectorAll('table'))for(const row of t.tBodies[0].rows)for(const cell of row.cells)cell.dataset.label=t.tHead.rows[0].cells[cell.cellIndex].textContent</script></html>

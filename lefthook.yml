@@ -1,0 +1,16 @@
+glob_matcher: doublestar
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts,json,jsonc,css,html,md,yaml,yml}"
+      run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern -- {staged_files}
+    - name: lint
+      glob: "**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+      run: pnpm exec oxlint --deny-warnings -- {staged_files}
+
+pre-push:
+  jobs:
+    - name: workspace
+      run: pnpm check

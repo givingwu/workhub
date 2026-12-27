@@ -1,0 +1,11 @@
+{
+  "name": "@workhub/providers",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/contracts": "workspace:*"
+  }
+}

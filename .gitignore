@@ -1,0 +1,31 @@
+# Dependencies and generated files
+node_modules/
+.pnpm-store/
+dist/
+.tanstack/
+*.tsbuildinfo
+/apps/web/src/routeTree.gen.ts
+
+# Local runs can contain source code and credentials
+.workhub/
+.flowtory/
+.env*
+!.env.example
+*.sqlite*
+*.db
+*.db-*
+*.pem
+*.key
+*.p12
+*.log
+
+# Tests and local tooling
+outputs/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

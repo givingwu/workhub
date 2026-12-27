@@ -1,0 +1,131 @@
+import { expect, it } from "vitest";
+import { draft, defaults } from "@workhub/bots/workflow.mts";
+import { StartInput, type RunState } from "@workhub/contracts/contracts.mts";
+import {
+  observe,
+  dispatchRequest,
+  maxAssignments,
+  repeatedAssignment,
+} from "./orchestrator.mts";
+
+function fixture() {
+  const input = StartInput.parse({
+    ...draft(
+      {
+        issue: { url: "https://example.org/issues/1", repo: "org/repo" },
+        account: { login: "fixture", host: "example.org", provider: "GitLab" },
+        bots: defaults,
+        criteria: ["visible"],
+        branch: "main",
+      },
+      null,
+    ),
+    confirmed: true,
+    preflightToken: "test",
+    idempotencyKey: "example1",
+  });
+  return {
+    input,
+    cursor: 0,
+    attempts: [],
+    events: [],
+    artifacts: [],
+    evidence: [],
+    limitations: [],
+    outputs: {},
+    checkSnapshot: null,
+    verifiedSnapshot: null,
+  } as unknown as RunState;
+}
+const choice = (action: string, assignment = "Inspect") =>
+  JSON.stringify({ action, assignment, reason: "fixture" });
+it("restricts decisions to frozen capabilities and verified outcomes", () => {
+  const s = fixture(),
+    request = observe(s, "head", () => {})!;
+  expect(request.agent.writes).toBe("none");
+  for (const action of [
+    "finish",
+    "dispatch:bot-003",
+    "dispatch:main-agent",
+    "dispatch:unknown",
+    "command.run",
+  ])
+    expect(() => request.parse(choice(action))).toThrow();
+  expect(() => request.parse(choice("dispatch:bot-002", ""))).toThrow();
+  expect(
+    request.parse(choice("dispatch:bot-001")).target?.capabilityProfile,
+  ).toBe("read-only");
+  expect(
+    request.parse(choice("dispatch:bot-002")).target?.capabilityProfile,
+  ).toBe("workspace-write");
+  expect(
+    request.parse(choice("check:verifier")).target?.agentId,
+  ).toBeUndefined();
+});
+it("returns to the operator when only a manual observation is missing", () => {
+  const s = fixture();
+  s.checkSnapshot = "head";
+  const events: string[] = [];
+  expect(
+    observe(s, "head", (_, __, type) => events.push(type)),
+  ).toBeUndefined();
+  expect(events.at(-1)).toBe("react.human_required");
+});
+it("stops on budget exhaustion and only permits finish after pass", () => {
+  const s = fixture();
+  s.cursor = maxAssignments;
+  expect(observe(s, "head", () => {})).toBeUndefined();
+  s.cursor = 1;
+  const request = dispatchRequest(s, "pass", []);
+  expect(request.parse(choice("finish")).target).toBeUndefined();
+  expect(() => request.parse(choice("dispatch:bot-002"))).toThrow();
+});
+it("exposes frozen specialists and repository indicators, not unregistered Bot IDs", () => {
+  const s = fixture();
+  const fix = s.input.workflow.agents[1];
+  s.input.workflow.agents.push({
+    ...fix,
+    id: "backend",
+    name: "Service",
+    purpose: "HTTP middleware",
+    version: 4,
+  });
+  const request = dispatchRequest(
+    s,
+    "review",
+    [],
+    ["package.json", "on-headers"],
+  );
+  const data = JSON.parse(request.prompt.split("\n").at(-1)!);
+  expect(data.stack).toEqual(["package.json", "on-headers"]);
+  expect(data.candidates.at(-1)).toMatchObject({
+    action: "dispatch:backend",
+    version: 4,
+    purpose: "HTTP middleware",
+  });
+  expect(request.parse(choice("dispatch:backend")).target).toMatchObject({
+    agentId: "backend",
+    capabilityProfile: "workspace-write",
+  });
+  expect(() => request.parse(choice("dispatch:late"))).toThrow();
+});
+it("the same stalled role cannot loop by alternating specialists", () => {
+  const s = fixture();
+  for (const id of ["a", "b"]) {
+    s.attempts.push({
+      status: "succeeded",
+      definition: {
+        id,
+        agentId: id,
+        type: "ai.analysis",
+        title: id === "a" ? "Inspect logs" : "Inspect  logs ",
+      },
+    } as RunState["attempts"][number]);
+    s.events.push({
+      type: "react.observed",
+      payload: { progress: "same" },
+    } as RunState["events"][number]);
+  }
+  expect(repeatedAssignment(s, "same")?.steps).toEqual(["a", "b"]);
+  expect(repeatedAssignment(s, "changed")).toBeUndefined();
+});

@@ -1,0 +1,13 @@
+{
+  "name": "@workhub/database",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/contracts": "workspace:*",
+    "better-sqlite3": "^12.11.1",
+    "drizzle-orm": "^0.45.4"
+  }
+}

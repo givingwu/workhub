@@ -1,0 +1,12 @@
+{
+  "name": "@workhub/bots",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/contracts": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

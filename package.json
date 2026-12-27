@@ -1,0 +1,48 @@
+{
+  "name": "workhub",
+  "private": true,
+  "description": "Run coding agents from GitHub and GitLab issues and review their work locally.",
+  "license": "MIT",
+  "repository": "github:givingwu/workhub",
+  "bugs": "https://github.com/givingwu/workhub/issues",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "build": "vite build --config apps/web/vite.config.mjs && tsc --noEmit",
+    "start": "node apps/server/index.mts",
+    "dev": "pnpm build && pnpm start",
+    "demo": "node apps/server/index.mts --demo",
+    "test": "vitest run && node --test tests/*.test.mjs && node tests/router-generation.mjs",
+    "test:browser": "pnpm build && node tests/browser.mjs && node tests/routes.mjs && node tests/loading.mjs",
+    "lint": "oxlint --deny-warnings .",
+    "lint:fix": "oxlint --fix --deny-warnings .",
+    "typecheck": "pnpm --dir apps/web exec tsr generate && tsc --noEmit",
+    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check:staged": "lefthook run pre-commit",
+    "hooks:install": "lefthook install"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lefthook": "2.3.3",
+    "node-gyp": "^13.2.0",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "packageManager": "pnpm@12.4.2"
+}

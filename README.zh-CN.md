@@ -1,0 +1,45 @@
+# Workhub
+
+[English](README.md) · 简体中文
+
+打开一条 GitHub 或 GitLab 议题，先看 Bot 打算做什么，再决定是否允许写入。运行结束后，代码差异、检查结果和需要人工复核的地方都留在这条议题下。
+
+![演示工作区中的议题看板](docs/images/board.png)
+
+## 先用演示数据试一次
+
+准备好 Git、Node.js 24 和 pnpm 12.4.2。演示无需平台账号或模型密钥。
+
+```sh
+git clone https://github.com/givingwu/workhub.git
+cd workhub
+pnpm install --frozen-lockfile
+pnpm build
+pnpm demo
+```
+
+打开[演示工作台](http://127.0.0.1:4318)，选择 GitHub，找到 payments-web #248「刷新后保留所选币种」。点击「启动运行」，预览后确认启动。等到写入请求出现，选择「批准一次」，再到「变更」里查看补丁。运行和报告使用模拟数据，重启后重置。
+
+要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。预览要求 Git 已可通过 HTTPS 读取仓库，且 Codex CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在新 Run 的预览里显示。
+
+## 当前边界
+
+- A 模式为单机单用户，服务只监听 127.0.0.1。仅在可信本机使用，不对公网或共享网络开放。一个数据目录只启动一个实例。
+- 真实模式默认在 `~/.workhub` 保存 SQLite、议题快照、运行记录与每次独立的 Git 副本。可通过 WORKHUB_HOME 指定其他目录。解绑不会删除历史和副本。不要把数据目录加入版本库。
+- [FlowAgent](packages/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
+- 同一议题最多一个活动 Run。每次授权允许 Fix Bot 在隔离工作树中执行一次写入步骤。确认启动会将任务和相关代码交给 Codex，并允许执行预览中的本机检查。只用于获准的代码和模型。没有推送、合并或远程关单动作。
+- 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。未配置检查时需人工核实条件。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。
+- [Runner 边界](docs/runner.md)描述未来 C 的接入位置。
+
+## 变更与审批
+
+在议题的「变更」页选择 Run，默认按 Unified 显示。使用文件树筛选或跳转，切换 Split 对照两侧代码，下载 Diff 保留原始内容。审阅状态按浏览器、Run 与差异内容保存。勾选「已审阅」只影响浏览器显示。
+
+审批页复用同一套 @pierre/diffs 组件。补丁审批展示待应用内容。Flowtory 执行前审批展示操作说明与当前已应用的工作树差异，下一步的补丁要等执行后才能查看。
+
+## 继续阅读
+
+- [产品需求](docs/PRD-v0.4.md) · [Runner](docs/runner.md) · [参与开发](CONTRIBUTING.md)
+- [Flowtory 源码快照](https://github.com/givingwu/flowtory-snapshot) · [模块来源与改动](vendor/flowtory/ORIGIN.md)
+- [vue-mfe 示例仓库](https://github.com/givingwu/vue-mfe) · [议题回归脚本](examples/vue-mfe-8/check.cjs)
+- [MIT 许可证](LICENSE)

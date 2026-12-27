@@ -1,0 +1,13 @@
+{
+  "name": "@workhub/git",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "dependencies": {
+    "@workhub/contracts": "workspace:*",
+    "@workhub/providers": "workspace:*",
+    "@workhub/tools": "workspace:*"
+  }
+}

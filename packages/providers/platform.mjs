@@ -1,0 +1,178 @@
+import { glabEnv, normalizeHost, validateInstance } from "./gitlab.mjs";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+export const exec = async (file, args, opts = {}) =>
+  (
+    await promisify(execFile)(file, args, {
+      timeout: 25000,
+      maxBuffer: 8_000_000,
+      ...opts,
+    })
+  ).stdout;
+import { check, PublicError } from "@workhub/contracts/errors.mjs";
+export { check, PublicError };
+export function project(path, provider) {
+  check(
+    typeof path === "string" &&
+      path.length < 400 &&
+      path
+        .split("/")
+        .every((s) => /^[\w.][\w.-]*$/.test(s) && ![".", ".."].includes(s)) &&
+      path.includes("/") &&
+      (provider !== "GitHub" || path.split("/").length === 2),
+    "LINK",
+  );
+  return path;
+}
+export function parseLink(account, raw) {
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    check(false, "LINK");
+  }
+  check(
+    url.protocol === "https:" &&
+      url.host === account.host &&
+      !url.username &&
+      !url.password &&
+      !url.search &&
+      !url.hash,
+    "LINK",
+  );
+  const gitlab = account.provider === "GitLab";
+  const match = url.pathname
+    .replace(/\/$/, "")
+    .match(
+      gitlab
+        ? /^\/(.+?)\/-\/(?:issues|work_items)(?:\/(\d+))?$/
+        : /^\/([^/]+\/[^/]+)\/issues(?:\/(\d+))?$/,
+    );
+  if (gitlab && !match) check(!url.pathname.includes("/-/"), "LINK");
+  return {
+    repo: project(
+      match?.[1] ||
+        url.pathname
+          .slice(1)
+          .replace(/\/$/, "")
+          .replace(/\.git$/, ""),
+      account.provider,
+    ),
+    number: Number(match?.[2] || 0),
+  };
+}
+export class Platform {
+  constructor(provider, host) {
+    check(["GitHub", "GitLab"].includes(provider));
+    this.provider = provider;
+    this.gh = provider === "GitHub";
+    this.host = this.gh ? "github.com" : normalizeHost(host ?? "gitlab.com");
+    check(/^[a-z0-9.-]+$/.test(this.host));
+  }
+  async api(path) {
+    try {
+      return JSON.parse(
+        await exec(
+          this.gh ? "gh" : "glab",
+          ["api", "--hostname", this.host, path],
+          this.gh ? {} : { env: glabEnv() },
+        ),
+      );
+    } catch {
+      throw new PublicError(path === "user" ? "AUTH" : "ACCESS");
+    }
+  }
+  async account(includeAvatar = false) {
+    if (!this.gh) await validateInstance(this.host);
+    const u = await this.api("user");
+    check(u.id && (u.login || u.username), "AUTH");
+    let avatarUrl = null;
+    if (includeAvatar && u.avatar_url) {
+      const base = "https://" + this.host;
+      if (URL.canParse(u.avatar_url, base)) {
+        const url = new URL(u.avatar_url, base);
+        if (url.protocol === "https:" && !url.username && !url.password)
+          avatarUrl = url.href;
+      }
+    }
+    return {
+      ...(includeAvatar ? { avatarUrl } : {}),
+      provider: this.provider,
+      host: this.host,
+      login: u.login || u.username,
+      id: String(u.id),
+    };
+  }
+  async projects(page) {
+    const rows = await this.api(
+      (this.gh
+        ? "user/repos?sort=updated"
+        : "projects?membership=true&order_by=last_activity_at") +
+        "&per_page=20&page=" +
+        page,
+    );
+    return rows.map((r) => r.full_name || r.path_with_namespace);
+  }
+  path(repo) {
+    project(repo, this.provider);
+    return this.gh ? "repos/" + repo : "projects/" + encodeURIComponent(repo);
+  }
+  issue(repo, r) {
+    check(!r.pull_request && r.title, "LINK");
+    const number = r.iid || r.number;
+    const url =
+      "https://" +
+      this.host +
+      "/" +
+      repo +
+      (this.gh ? "/" : "/-/") +
+      "issues/" +
+      number;
+    const original = this.gh ? r.html_url : r.web_url;
+    check(
+      url === original ||
+        (!this.gh &&
+          original ===
+            "https://" + this.host + "/" + repo + "/-/work_items/" + number),
+      "LINK",
+    );
+    return {
+      repo,
+      number,
+      url,
+      title: r.title,
+      body: r.body || r.description || "",
+      closed: r.state === "closed",
+      users: (r.assignees || []).map((a) => a.login || a.username),
+    };
+  }
+  async one(repo, n) {
+    check(Number.isSafeInteger(n) && n > 0);
+    const result = this.issue(
+      repo,
+      await this.api(this.path(repo) + "/issues/" + n),
+    );
+    check(result.number === n, "LINK");
+    return result;
+  }
+  async list(repo, page, mine) {
+    const filter = mine
+      ? this.gh
+        ? "&assignee=" + encodeURIComponent(mine)
+        : "&assignee_username=" + encodeURIComponent(mine)
+      : "";
+    const rows = await this.api(
+      this.path(repo) +
+        "/issues?state=all&per_page=30&page=" +
+        page +
+        filter +
+        (this.gh ? "&sort=updated" : "&order_by=updated_at"),
+    );
+    return {
+      issues: rows
+        .filter((i) => !i.pull_request)
+        .map((i) => this.issue(repo, i)),
+      more: rows.length === 30,
+    };
+  }
+}

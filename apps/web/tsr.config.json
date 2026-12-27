@@ -1,0 +1,6 @@
+{
+  "target": "react",
+  "quoteStyle": "double",
+  "semicolons": true,
+  "autoCodeSplitting": true
+}

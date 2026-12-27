@@ -1,0 +1,15 @@
+{
+  "name": "@workhub/flowagent",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./*",
+    ".": "./orchestrator.mts"
+  },
+  "dependencies": {
+    "@workhub/bots": "workspace:*",
+    "@workhub/contracts": "workspace:*",
+    "@workhub/verification": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
