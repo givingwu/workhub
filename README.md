@@ -6,7 +6,7 @@ Workhub is an issue-centered AI development workspace. FlowAgent autonomously di
 
 You set the acceptance criteria and decide what a run may do. FlowAgent chooses the next Bot from the evidence so far. A local Runner works in an isolated checkout. Each run keeps its own approvals, checks and diff under the original GitHub or GitLab issue.
 
-![Demo board with issues grouped by what needs your attention](docs/images/board.png)
+![Demo board with issues grouped by what needs your attention](docs/images/board-en.png)
 
 ## Try a run
 
