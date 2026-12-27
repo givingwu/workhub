@@ -320,8 +320,11 @@ test("missing role, CLI, Git or checks configuration blocks before creating runs
   await assert.rejects(f.preview(), /BOT_FIX/);
   f.service.put("bots:" + digest(f.account), c.bots);
   const p = await f.preview();
-  await writeFile(join(f.root, "checks.json"), "{");
+  const checksPath = join(f.root, "checks.json");
+  const validChecks = await readFile(checksPath);
+  await writeFile(checksPath, "{");
   await assert.rejects(f.preview(), /WORKFLOW/);
+  await writeFile(checksPath, validChecks);
   for (const code of ["CODEX_LOGIN", "CODEX_MISSING", "GIT"]) {
     f.runner.preview = async () => {
       throw Error(code);

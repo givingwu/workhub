@@ -28,7 +28,9 @@ async function verify(present) {
       return;
     await delay(50);
   }
-  throw Error("Route generator did not reflect file change");
+  throw Error(
+    `Route /check/$id did not ${present ? "appear" : "disappear"} in the generated tree`,
+  );
 }
 let vite;
 try {
@@ -46,10 +48,25 @@ try {
     root,
     configFile: false,
     plugins: config.plugins,
-    server: { host: "127.0.0.1", port: 0 },
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      watch: { usePolling: true, interval: 50 },
+    },
     optimizeDeps: { noDiscovery: true },
   });
   await vite.listen();
+  // The initial tree is generated before the watcher finishes scanning on Linux.
+  const routes = vite.config.root + "/src/routes";
+  for (
+    let i = 0;
+    !vite.watcher.getWatched()[routes]?.includes("index.tsx");
+    i++
+  ) {
+    if (i === 100)
+      throw Error("Vite did not start watching the routes directory");
+    await delay(50);
+  }
   await verify(false);
   await writeFile(page, component("/check/$id"));
   await verify(true);
