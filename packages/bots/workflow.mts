@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PlannedCheck } from "@workhub/contracts/contracts.mts";
 import { policy } from "@workhub/contracts/tools.mts";
-import { check } from "@workhub/contracts/errors.mjs";
+import { check } from "@workhub/contracts/errors.ts";
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
@@ -34,14 +34,19 @@ type Preview = {
     instructions: string;
     version: number;
     id: string;
-    runtime: string;
+    runtime: "codex" | "claude";
     skills: string[];
     mcp: string[];
   }>;
   selected?: Partial<
     Record<
       Role,
-      { id: string; runtime: string; skills: string[]; mcp: string[] }
+      {
+        id: string;
+        runtime: "codex" | "claude";
+        skills: string[];
+        mcp: string[];
+      }
     >
   >;
   names?: Partial<Record<Role, string>>;
@@ -70,7 +75,7 @@ const agent = (
   allowlist: [],
   context: write ? "isolated" : "read-only",
   timeout: policy.timeoutMinutes,
-  writes: write ? "worktree" : "none",
+  writes: write ? ("worktree" as const) : ("none" as const),
   skills: (bot?.skills ?? []).map((id) => ({
     id,
     name: id,
@@ -135,7 +140,7 @@ export function draft(p: Preview, root: string | null) {
     schemaVersion: 2,
     name: "FlowAgent",
     revision: 1,
-    executionMode: "react",
+    executionMode: "react" as const,
     flowRuntime: p.flowRuntime ?? "codex",
     ...(p.flowRuntime === "qoder" ? { cloudTarget: p.runtime } : {}),
     maxAssignments: policy.maxAssignments,

@@ -10,7 +10,7 @@ import {
   type Output,
   runEvent,
 } from "@workhub/contracts/api.mts";
-import { PublicError } from "@workhub/contracts/errors.mjs";
+import { PublicError } from "@workhub/contracts/errors.ts";
 type Parser<T> = { parse: (value: unknown) => T };
 type Endpoints = {
   [K in Action]: { input: Parser<Input<K>>; output: Parser<Output<K>> };

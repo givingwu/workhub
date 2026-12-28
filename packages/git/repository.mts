@@ -29,8 +29,8 @@ export interface Preview {
 export class Repository {
   private secret: string;
   private root: string;
-  private processes: ProcessManager;
-  constructor(root: string, processes: ProcessManager) {
+  private processes: Pick<ProcessManager, "run">;
+  constructor(root: string, processes: Pick<ProcessManager, "run">) {
     this.root = root;
     this.processes = processes;
     this.secret = randomUUID();

@@ -7,4 +7,4 @@ For an example, follow [the issue route](src/routes/issues.$number.tsx) into [De
 - Use `@/` for shared web code. Keep shared components in [components](src/components), session and request handling in [services](src/services), and shared status and error text in [locales](src/locales).
 - Derive display state from query results. Key local forms by the object being edited. Keep external subscriptions in effects with cleanup.
 
-Run commands from the repository root. [Route tests](../../tests/routes.mjs) exercise parallel requests, cache reuse, errors and navigation away from a slow response.
+Run commands from the repository root. [Route tests](../../tests/routes.ts) exercise parallel requests, cache reuse, errors and navigation away from a slow response.

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { serve } from "@hono/node-server";
 import { createApp } from "./http.mts";
-import { dispatch, engine, port } from "./service.mjs";
+import { dispatch, engine, port } from "./bootstrap.ts";
 const dist = new URL("../../dist/", import.meta.url);
 const { app, notify, close } = createApp(port, dispatch, (path) =>
   readFile(new URL(path, dist)),

@@ -1,0 +1,166 @@
+export interface CatalogStore {
+  get(key: string): unknown;
+  put(key: string, value: unknown): void;
+}
+export type Role = keyof typeof builtins;
+export type BotEntry = Omit<z.infer<typeof entry>, "skills" | "mcp"> & {
+  version: number;
+  skills: string[];
+  mcp: string[];
+};
+interface SavedEntry extends Pick<
+  BotEntry,
+  "id" | "role" | "name" | "instructions" | "version"
+> {
+  enabled?: boolean;
+  runtime?: { kind: BotEntry["runtime"] };
+  skills?: { id: string }[];
+  mcp?: { serverId: string; tools: string[] }[];
+}
+interface SavedCatalog {
+  entries?: SavedEntry[];
+  names?: Partial<typeof defaults>;
+  bots?: Partial<typeof defaults>;
+  versions?: Record<Role, number>;
+  bindings?: Record<Role, { id: string }>;
+  revision?: string;
+}
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { check } from "@workhub/contracts/errors.ts";
+import { builtins, defaults, digest } from "./workflow.mts";
+
+export const roles = Object.keys(defaults) as Role[];
+const entry = z
+  .object({
+    version: z.number().optional(),
+    id: z.string().min(1),
+    role: z.enum(roles),
+    name: z
+      .string()
+      .trim()
+      .max(48)
+      .regex(/^[^\r\n]*$/),
+    instructions: z
+      .string()
+      .max(1000)
+      .refine((v) => !!v.trim()),
+    enabled: z.boolean(),
+    runtime: z.enum(["codex", "claude"]),
+    skills: z.array(z.enum(["evidence", "regression"])).max(2),
+    mcp: z.array(z.literal("node_version")).max(1),
+  })
+  .strict();
+const schema = z
+  .object({
+    entries: z.array(entry).min(3).max(40),
+    bindings: z.record(z.enum(roles), z.string()),
+    revision: z.string(),
+  })
+  .strict();
+export function roster(store: CatalogStore, account: unknown) {
+  const key = digest(account),
+    raw = store.get("catalog:" + key) as SavedCatalog | null;
+  const bots =
+    raw?.bots ??
+    (store.get("bots:" + key) as typeof defaults | null) ??
+    defaults;
+  const names =
+    raw?.names ??
+    (store.get("names:" + key) as Partial<typeof defaults> | null) ??
+    {};
+  const saved = raw?.entries ?? [];
+  const entries = roles
+    .map<SavedEntry>(
+      (role) =>
+        saved.find((e) => e.id === builtins[role]) ?? {
+          role,
+          id: builtins[role],
+          version: raw?.versions?.[role] ?? 1,
+          name: names[role] ?? "",
+          instructions: bots[role] ?? "",
+        },
+    )
+    .concat(saved.filter((e) => !Object.values(builtins).includes(e.id)))
+    .map((e) => ({
+      id: e.id,
+      role: e.role,
+      name: e.name,
+      instructions: e.instructions,
+      enabled: e.enabled !== false,
+      runtime: e.runtime?.kind ?? "codex",
+      skills: (e.skills ?? []).map((s) => s.id),
+      mcp: (e.mcp ?? []).flatMap((b) =>
+        b.serverId === "workhub" ? b.tools : ["unsupported"],
+      ),
+      version: e.version,
+    }));
+  const bindings = Object.fromEntries(
+    roles.map((role) => [role, raw?.bindings?.[role]?.id ?? builtins[role]]),
+  );
+  return {
+    entries,
+    bindings,
+    revision: digest([entries, bindings, raw?.revision]),
+  };
+}
+export function saveRoster(
+  store: CatalogStore,
+  account: unknown,
+  previous: ReturnType<typeof roster>,
+  input: unknown,
+) {
+  const parsed = schema.safeParse(input);
+  check(parsed.success, "BOT_POLICY");
+  const { entries, bindings, revision } = parsed.data;
+  check(previous.revision === revision, "BOT_STALE");
+  const ids = new Map<string, string>();
+  const records = entries.map((e) => {
+    check(!ids.has(e.id), "BOT_CONFIG");
+    const old = previous.entries.find((b) => b.id === e.id);
+    check(old ? old.role === e.role : e.id.startsWith("new-"), "BOT_POLICY");
+    const id = old?.id ?? "bot-" + randomUUID();
+    ids.set(e.id, id);
+    check(id === builtins[e.role] ? e.enabled : !!e.name, "BOT_CONFIG");
+    check(new Set(e.skills).size === e.skills.length, "BOT_POLICY");
+    const version = old
+      ? old.version +
+        Number(
+          (Object.keys(e) as (keyof typeof e)[]).some(
+            (k) => k !== "version" && digest(e[k]) !== digest(old[k]),
+          ),
+        )
+      : 1;
+    return {
+      ...e,
+      id,
+      version,
+      runtime: { kind: e.runtime },
+      skills: e.skills.map((id) => ({ id })),
+      mcp: e.mcp.length ? [{ serverId: "workhub", tools: e.mcp }] : [],
+    };
+  });
+  const selected: Record<string, { id: string; version: number | null }> = {};
+  for (const role of roles) {
+    check(
+      records.some((e) => e.id === builtins[role] && e.role === role),
+      "BOT_POLICY",
+    );
+    const id = ids.get(bindings[role]) ?? bindings[role];
+    const bot = records.find((e) => e.id === id && e.role === role);
+    check(bot || id === previous.bindings[role], "BOT_POLICY");
+    selected[role] = { id, version: bot?.version ?? null };
+  }
+  store.put("catalog:" + digest(account), {
+    schemaVersion: 3,
+    revision: randomUUID(),
+    entries: records,
+    bindings: selected,
+  });
+}
+export function problem(bot?: BotEntry) {
+  if (!bot?.enabled) return "BOT_BINDING";
+  if (!bot.instructions?.trim()) return "BOT_CONFIG";
+  const { version: _version, ...input } = bot;
+  return entry.safeParse(input).success ? null : "BOT_POLICY";
+}

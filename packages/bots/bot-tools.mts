@@ -5,6 +5,8 @@ import type {
   WorkflowDef,
 } from "@workhub/contracts/contracts.mts";
 
+type ToolPolicy = Pick<AgentDef, "id" | "reactTools" | "role" | "writes">;
+
 export function usesReactTools(workflow: WorkflowDef, step: StepDef) {
   return (
     workflow.executionMode === "react" ||
@@ -21,14 +23,14 @@ const presets = new Map<string, BotToolName[]>([
   ["summarizer", ["read_artifact"]],
 ]);
 
-export function botTools(bot: AgentDef): BotToolName[] {
+export function botTools(bot: ToolPolicy): BotToolName[] {
   const selected = bot.reactTools ?? presets.get(bot.id) ?? BotTool.options;
   return selected.filter(
     (tool) => tool !== "write_file" || bot.writes === "worktree",
   );
 }
 
-export function scopedTools(bot: AgentDef, type: StepDef["type"]) {
+export function scopedTools(bot: ToolPolicy, type: StepDef["type"]) {
   return botTools(bot).filter((tool) =>
     type === "artifact.summary"
       ? tool === "read_artifact"
@@ -36,7 +38,7 @@ export function scopedTools(bot: AgentDef, type: StepDef["type"]) {
   );
 }
 
-export function botRole(bot: AgentDef): StepDef["type"] {
+export function botRole(bot: ToolPolicy): StepDef["type"] {
   if (bot.role === "research") return "ai.analysis";
   if (bot.role === "review") return "ai.verification";
   if (bot.id === "summarizer") return "artifact.summary";

@@ -7,7 +7,7 @@ const entries = sqliteTable("entries", {
   key: text().primaryKey(),
   value: text().notNull(),
 });
-export function openIndex(file: string) {
+export function openIndex<Run = unknown>(file: string) {
   const client = new Database(file);
   client.exec(
     "CREATE TABLE IF NOT EXISTS entries (key TEXT PRIMARY KEY,value TEXT NOT NULL)",
@@ -28,7 +28,7 @@ export function openIndex(file: string) {
         .onConflictDoUpdate({ target: entries.key, set: { value } })
         .run();
     },
-    runs() {
+    runs(): Run[] {
       return db
         .select()
         .from(entries)

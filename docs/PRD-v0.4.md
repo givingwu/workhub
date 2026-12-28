@@ -351,7 +351,7 @@ P0 每次最多分派八项任务，每次 AI 调用和单项检查各限五分�
 - **来源选择**　Flowtory 的 `ed688f7` 通过 Mastra 从预设步骤中选择，`0cddb3c` 可直接向 Bot 分派具体任务。采用后者的调度、无进展识别与验证约束（`092bac8`、`2435b67`、`593b209`），抽取能力模块并保留 MIT 许可。MVP 不依赖 Mastra，不引入原 RunEngine 整体、Workspace、Intent Compiler 或轨迹模板编辑。
 - 云端 Server 与远程 Runner 仅预留边界。开放网络调用前须解决双方认证、任务归属、持久化去重、租约、取消回执和本机复核权限。首版不提供公网 Runner。
 
-**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/bots/workflow.mts) · [FlowAgent Core](../packages/flowagent/orchestrator.mts) · [Issue 与运行关联](../apps/runner/flow.mjs) · [传输接口](../apps/runner/transport.mjs) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
+**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/bots/workflow.mts) · [FlowAgent Core](../packages/flowagent/orchestrator.mts) · [Issue 与运行关联](../apps/runner/flow.ts) · [传输接口](../apps/runner/transport.ts) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
 
 <a id="acceptance"></a>
 

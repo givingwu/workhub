@@ -14,6 +14,15 @@ The first command checks formatting, lint, types and automated tests. The browse
 
 Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook checks staged files on commit and runs `pnpm check` before push. If your checkout has no hooks, run `pnpm hooks:install`.
 
+## TypeScript and module boundaries
+
+Use TypeScript for source, scripts, configuration and tests. Node 24 runs the server and scripts directly. Use explicit file extensions in imports, `import type` for types and erasable syntax. Keep the existing `.mts` entry points. Use `.ts` for new ESM modules and `.tsx` for React components. The repository checks both test suites with strict TypeScript.
+
+- Keep pages, components, hooks, services and translations with their feature in `apps/web/src/modules`. Follow the router's file conventions in `src/routes`. Move code into shared folders when a second feature needs it.
+- Compose concrete adapters in [bootstrap.ts](apps/server/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/service.ts). Importing the dispatcher must not open a database or start a server.
+- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Keep legacy plan reconstruction independent of live runtime availability.
+- Place package tests beside the implementation. Vitest discovers `packages/**/*.test.mts` and `tests/**/*.test.mts`. Node runs `tests/*.test.ts`. Use `tests/fixtures` for shared test builders.
+
 ## Where to make a change
 
 - **Web** — [Frontend guide](apps/web/README.md). Generated routes stay out of Git.
