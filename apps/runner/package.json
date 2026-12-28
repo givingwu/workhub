@@ -11,18 +11,31 @@
     "./types": "./src/run.types.ts"
   },
   "dependencies": {
+    "@babel/core": "^7.29.21",
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/lint": "21.3.0",
     "@commitlint/load": "21.3.0",
+    "@vue/babel-helper-vue-jsx-merge-props": "^1.4.0",
+    "@vue/babel-plugin-transform-vue-jsx": "^1.4.0",
+    "@vue/babel-sugar-inject-h": "^1.4.0",
+    "@vue/compiler-sfc": "^3.5.48",
     "@workhub/agent": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/database": "workspace:*",
     "@workhub/providers": "workspace:*",
     "@workhub/runtime": "workspace:*",
+    "esbuild": "^0.28.2",
     "path-to-regexp": "3.3.0",
     "quickjs-emscripten": "0.32.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "vue": "2.7.16",
     "vue-router": "3.6.5",
+    "vue-size-observer": "0.0.3",
+    "vue3": "npm:vue@3",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/babel__core": "^7.20.5"
   }
 }

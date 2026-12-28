@@ -1,4 +1,5 @@
 // Project code and generated scenarios execute inside a fresh WASM heap. No host functions.
+import { transformSync } from "esbuild";
 import { getQuickJS } from "quickjs-emscripten";
 import { readFileSync, lstatSync, realpathSync } from "node:fs";
 import { resolve, sep, posix } from "node:path";
@@ -22,9 +23,10 @@ function librarySource(name: string, entry: string) {
 export const sourcePath = z
   .string()
   .max(180)
+  .refine((path) => !path.endsWith(".d.ts"))
   .refine((path) => !/(?:^|\/)(?:node_modules|vendor|dist|build)\//.test(path))
   .regex(
-    /^(?:src|lib|packages)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[\w-]+)*\.m?js$/,
+    /^(?:src|lib|packages)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[\w-]+)*\.(?:m?[jt]s|[jt]sx|vue|css)$/,
   );
 export const scenario = z
   .object({
@@ -83,12 +85,25 @@ export async function evaluate(
       }
       const mock = mocks.get(name);
       if (mock !== undefined) return mock;
-      for (const path of [name, name + ".js", name + "/index.js"]) {
+      for (const path of [
+        name,
+        name + ".js",
+        name + ".ts",
+        name + ".mts",
+        name + ".mjs",
+        name + "/index.ts",
+        name + "/index.js",
+      ]) {
         if (!sourcePath.safeParse(path).success) continue;
         const source = read(path);
         if (source === undefined) continue;
         loaded.add(path);
-        return "const process={env:{NODE_ENV:'development'}};\n" + source;
+        return (
+          "const process={env:{NODE_ENV:'development'}};\n" +
+          (/\.m?ts$/.test(path)
+            ? transformSync(source, { loader: "ts", format: "esm" }).code
+            : source)
+        );
       }
       throw Error("Missing module: " + name);
     },
@@ -97,7 +112,15 @@ export async function evaluate(
         ? posix.join(posix.dirname(parent), spec)
         : spec;
       if (mocks.has(name) || libraries.has(name)) return name;
-      for (const path of [name, name + ".js", name + "/index.js"]) {
+      for (const path of [
+        name,
+        name + ".js",
+        name + ".ts",
+        name + ".mts",
+        name + ".mjs",
+        name + "/index.ts",
+        name + "/index.js",
+      ]) {
         if (sourcePath.safeParse(path).success && read(path) !== undefined)
           return path;
       }

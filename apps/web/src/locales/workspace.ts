@@ -30,7 +30,7 @@ export const message = (code: string, t: T) =>
       "Switch to the saved identity in your local CLI first.",
     ),
     PLAN_UNSUPPORTED: t(
-      "暂无可分析的 JavaScript 源码，或仓库超出当前自动验收范围。未启动运行。",
+      "暂无可分析的 JS、TS、React 或 Vue 源码，或仓库超出当前自动验收范围。未启动运行。",
       "Unsupported source layout or size. No run was started.",
     ),
     PLAN_INVALID: t(

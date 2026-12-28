@@ -230,3 +230,23 @@ test("rehearsal rejects impossible expectations before freezing and never mutate
   assert.equal(files.get("src/math.js"), "export const add=(a,b)=>a-b");
   assert.equal(JSON.stringify(frozen).includes("a+b"), false);
 });
+
+test("TypeScript modules compile without reading project plugins or configuration", async () => {
+  const source = new Map([
+    [
+      "src/add.ts",
+      "import {step} from './step';export function add(n:number): number{return n+step}",
+    ],
+    ["src/step.ts", "export const step:number=2"],
+  ]);
+  const result = await evaluate(
+    {
+      test: "import {add} from './src/add'; export default add(5)",
+      expected: "7",
+      mocks: [],
+    },
+    (path) => source.get(path),
+  );
+  assert.equal(result.actual, 7);
+  assert.deepEqual(result.loaded, ["src/add.ts", "src/step.ts"]);
+});
