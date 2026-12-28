@@ -178,10 +178,15 @@ export default function StartRunDrawer({
               <p className="text-warn">
                 {demo
                   ? t("仅模拟执行", "Simulation only")
-                  : t(
-                      "将在本机创建隔离副本，由 FlowAgent 和各 Bot 选用的 CLI 处理议题和相关代码。",
-                      "Creates an isolated checkout. The CLIs selected for FlowAgent and its Bots will process the issue and relevant code.",
-                    )}
+                  : preview.runtime?.startsWith("Qoder Cloud Agents")
+                    ? t(
+                        "确认后，Qoder 将收到议题、备注、验收条件、Bot 指令、执行记录和检查输出，可能包含代码并产生费用。Bot 仍在本机执行。",
+                        "Qoder will receive the issue, notes, criteria, Bot instructions, history and check output. These may include code and incur charges. Bots still run locally.",
+                      )
+                    : t(
+                        "将在本机创建隔离副本，由 FlowAgent 和各 Bot 选用的 CLI 处理议题和相关代码。",
+                        "Creates an isolated checkout. The CLIs selected for FlowAgent and its Bots will process the issue and relevant code.",
+                      )}
               </p>
             </>
           ) : (

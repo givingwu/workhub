@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToolCommands } from "@workhub/tools/node-commands.mts";
 import { BotTool, type BotToolName } from "@workhub/contracts/tools.mts";
-import type { AgentDef, McpDef } from "@workhub/contracts/contracts.mts";
+import type { ExecutionAgent, McpDef } from "@workhub/contracts/contracts.mts";
 import type { ProcessLog, ProcessManager } from "@workhub/tools/process.mts";
+import { qoder } from "./qoder.mts";
 export interface AiResult {
   processLog?: ProcessLog;
   text: string;
@@ -31,7 +32,7 @@ export class AiAdapter {
     cwd: string;
     attemptDir: string;
     prompt: string;
-    agent: AgentDef;
+    agent: ExecutionAgent;
     gatewayTools?: BotToolName[];
     write: boolean;
     commands: string[][];
@@ -42,6 +43,30 @@ export class AiAdapter {
     schema?: unknown;
     onEvent: (type: string, message: string, payload?: unknown) => void;
   }): Promise<AiResult> {
+    const { agent } = input;
+    if (agent.runtime === "qoder") {
+      if (
+        agent.id !== "main-agent" ||
+        input.write ||
+        !agent.cloudTarget ||
+        input.gatewayTools?.length !== 0 ||
+        input.commands.length ||
+        input.servers.length ||
+        agent.mcpBindings.length ||
+        agent.tools.length ||
+        agent.skills.length ||
+        input.artifacts?.length
+      )
+        throw Error("QODER_POLICY");
+      return qoder.run(
+        input.prompt,
+        agent.cloudTarget,
+        AbortSignal.any([
+          input.signal,
+          AbortSignal.timeout(agent.timeout * 60000),
+        ]),
+      );
+    }
     mkdirSync(input.attemptDir, { recursive: true, mode: 0o700 });
     const trace = join(input.attemptDir, "calls.jsonl"),
       configPath = join(input.attemptDir, "capabilities.json");

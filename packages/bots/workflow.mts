@@ -23,7 +23,8 @@ export const builtins = {
 };
 type Role = keyof typeof builtins;
 type Preview = {
-  flowRuntime?: "codex" | "claude";
+  flowRuntime?: "codex" | "claude" | "qoder";
+  runtime?: string;
   issue: { url: string; repo: string; title?: string; body?: string };
   account: { login: string; host: string; provider: string };
   bots: Record<Role, string>;
@@ -136,6 +137,7 @@ export function draft(p: Preview, root: string | null) {
     revision: 1,
     executionMode: "react",
     flowRuntime: p.flowRuntime ?? "codex",
+    ...(p.flowRuntime === "qoder" ? { cloudTarget: p.runtime } : {}),
     maxAssignments: policy.maxAssignments,
     agents,
     steps: [],

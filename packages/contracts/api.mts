@@ -312,9 +312,10 @@ const entry = {
 };
 const editor = { bindings: dictionary, revision: required };
 const saved = opt(array(object({ key: required, account })));
+const coordinator = z.union([kind, z.literal("qoder")]);
 const profile = {
   accounts: saved,
-  flowRuntime: opt(kind),
+  flowRuntime: opt(coordinator),
   runtimes: opt(z.record(text, object({ version: text, reason: maybe(text) }))),
   detected: opt(strings),
   account,
@@ -357,7 +358,10 @@ export const contracts = {
     output: empty,
   },
   folder: { input: empty, output: object({ opened: flag }) },
-  flowRuntime: { input: body({ ...owned, kind }), output: object(profile) },
+  flowRuntime: {
+    input: body({ ...owned, kind: coordinator }),
+    output: object(profile),
+  },
   disconnect: { input: empty, output: empty },
   projects: {
     input: body({ ...owned, page }),

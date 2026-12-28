@@ -234,7 +234,8 @@ export const Workflow = z
   .object({
     runKind: z.enum(["ad-hoc", "workflow"]).optional(),
     maxAssignments: z.number().int().min(1).max(8).optional(),
-    flowRuntime: z.enum(["codex", "claude"]).optional(),
+    flowRuntime: z.enum(["codex", "claude", "qoder"]).optional(),
+    cloudTarget: z.string().optional(),
     executionMode: z.enum(["recorded", "react"]).optional(),
     detourPolicy: DetourPolicy.optional(),
     /** 执行契约格式版本；当前为 v2。 */
@@ -378,6 +379,10 @@ export const StartInput = z
 export type ProjectDef = z.infer<typeof Project>;
 
 /** 通过 Agent 校验并补齐默认值后的智能体类型。 */
+export type ExecutionAgent = Omit<AgentDef, "runtime"> & {
+  runtime: AgentDef["runtime"] | "qoder";
+  cloudTarget?: string;
+};
 export type AgentDef = z.infer<typeof Agent>;
 
 /** 通过 McpServer 校验并补齐默认值后的连接配置类型。 */

@@ -104,3 +104,11 @@ FlowAgent 在原 ReAct 循环中结合议题、基准提交的技术栈线索、
 在启动抽屉中选择草稿，核对预览。仅对允许触发 CI 的仓库授权，提前检查流水线是否包含部署、发布包或外部通知。确认后，原 ReAct 引擎先检查基准，再按审批执行修改。独立复核和复测通过后，Runner 用临时 Git 索引创建提交，保留验收工作树，推送到 workhub/issue-编号 并创建 GitHub Draft PR 或 GitLab Draft MR。草稿描述公开范围、条件、提交和运行 ID，不上传原始日志。
 
 后续 Run 可明确授权续接该账号同一草稿，必须以已登记提交为父提交并校验远端现状。已被人工修改的草稿描述、目标分支变更、未知远端结果或外部提交均需要人工核对。重启不重放推送。默认本地任务不因配置文件存在而发布。
+
+## Qoder Cloud Agents (optional)
+
+Use a dedicated Qoder agent with no tools, skills, MCP or subagents and an isolated environment. Supply `WORKHUB_QODER_TOKEN` (Qoder PAT), `WORKHUB_QODER_AGENT_ID` and `WORKHUB_QODER_ENVIRONMENT_ID` to the server process at startup through your secret manager. Keep credentials out of repository files. Restart Workhub and open Settings → General → FlowAgent runtime → Cloud services → Qoder Cloud Agents → Connect and enable. Demo mode simulates this connection.
+
+Workhub checks the agent and environment before selecting Qoder for this workspace. The run preview pins the target and agent version. Each dispatch uses a fresh [Qoder session](https://docs.qoder.com/cloud-agents/api/sessions/create) and reads its [events](https://docs.qoder.com/cloud-agents/api/sessions/events/list). The coordinator must return a JSON decision. Workhub validates the decision locally and keeps Bot execution, Git and approval controls local.
+
+Issues, notes, criteria, Bot instructions, execution history and check output can contain sensitive information and source code. Only enable this for data approved for Qoder. Dispatches can incur charges. Cancellation and archiving are best effort. Check Qoder for remaining sessions after network failures. Select a local CLI for future runs to stop using the cloud. Existing runs retain their pinned runtime.

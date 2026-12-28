@@ -180,6 +180,7 @@ export class DemoStore {
       ...settings(this, account),
     };
     for (const b of Object.values(r.selected)) check(!problem(b), problem(b));
+    if (r.flowRuntime === "qoder") r.runtime = "Qoder Cloud Agents · demo";
     if (r.flowRuntime === "claude") r.runtime = "Claude · demo";
     r.plan = frozenPlan(draft(r, null).workflow, {
       codex: { version: "Codex · demo" },

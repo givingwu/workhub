@@ -2,7 +2,7 @@ import { assess, outcome } from "@workhub/verification/verification.mts";
 import { z } from "zod";
 import { botRole, scopedTools } from "@workhub/bots/bot-tools.mts";
 import type {
-  AgentDef,
+  ExecutionAgent,
   Assessment,
   Outcome,
   RunState,
@@ -133,11 +133,12 @@ export function dispatchRequest(
 ) {
   const { workflow, task, criteria } = state.input;
   const runtime = workflow.agents.find((a) => a.role === "review")!;
-  const agent: AgentDef = {
+  const agent: ExecutionAgent = {
     id: "main-agent",
     name: "Main Agent",
     purpose: "Coordinate the frozen Bots. Never perform their work.",
     runtime: workflow.flowRuntime ?? "codex",
+    cloudTarget: workflow.cloudTarget,
     model: "",
     timeout: runtime.timeout,
     version: 1,

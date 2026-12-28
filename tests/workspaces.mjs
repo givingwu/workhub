@@ -56,6 +56,14 @@ try {
       .evaluate((el) => el.naturalWidth > 0),
   );
   await shot("settings-after");
+  await btn("连接").click();
+  await btn("连接并启用").waitFor();
+  await shot("connect");
+  await btn("连接并启用").click();
+  await p.getByText("已启用", { exact: true }).waitFor();
+  await p.reload();
+  await p.getByText("已启用", { exact: true }).waitFor();
+  await shot("cloud");
   const claude = p.getByRole("radio", { name: /Claude Code/ });
   await claude.click();
   await p.waitForFunction(

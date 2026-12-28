@@ -141,7 +141,14 @@ async function api(action, b) {
       demo ? { version: "Claude · demo" } : adapter.inspect("claude"),
       demo ? [] : detectTools(),
     ]);
-    const runtimes = { codex: info, claude };
+    const qoder = demo
+      ? { version: "Qoder Cloud Agents · demo", reason: null }
+      : (action === "flowRuntime"
+            ? b.kind
+            : settings(engine, account).flowRuntime) === "qoder"
+        ? await adapter.inspect("qoder")
+        : { version: "", reason: null };
+    const runtimes = { codex: info, claude, qoder };
     check(equal(account, engine.get("account")), "AUTH");
     if (action === "flowRuntime") {
       check(!runtimes[b.kind].reason, runtimes[b.kind].reason);

@@ -1,3 +1,4 @@
+import { qoder } from "@workhub/runtimes/qoder.mts";
 import { gitlabOptions } from "@workhub/git/gitlab-repository.mjs";
 import { glabEnv } from "@workhub/providers/gitlab.mjs";
 import {
@@ -46,6 +47,7 @@ export class LocalRunner {
     return new Platform(provider, hostName);
   }
   async inspect(kind = "codex") {
+    if (kind === "qoder") return qoder.inspect();
     if (kind === "claude") {
       const version = await exec("claude", ["--version"])
         .then((s) => s.trim())

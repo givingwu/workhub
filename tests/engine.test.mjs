@@ -740,3 +740,30 @@ test("FlowAgent freezes the coordinator runtime independently of Bots and invali
   assert.equal((await f.wait()).status, "approval");
   assert.deepEqual(observed, ["claude"]);
 });
+
+test("cloud dispatch pins the preview target and keeps Bot execution local", async (t) => {
+  const f = await fixture(t);
+  f.service.put("flowRuntime:" + digest(f.account), "qoder");
+  f.runner.inspect = async (kind) => {
+    assert.equal(kind, "codex");
+    return { version: "codex-fixture", reason: null };
+  };
+  const preview = f.runner.preview;
+  f.runner.preview = async (account, issue, kind) => {
+    assert.equal(kind, "qoder");
+    return {
+      ...(await preview(account, issue)),
+      runtime: "Qoder Cloud Agents · v2 · fixture",
+    };
+  };
+  const p = await f.preview();
+  const run = f.service.flow.ai.run;
+  f.service.flow.ai.run = async (input) => {
+    assert.equal(input.agent.runtime, "qoder");
+    assert.equal(input.agent.cloudTarget, p.runtime);
+    assert.deepEqual(input.gatewayTools, []);
+    return run(input);
+  };
+  await f.start(p);
+  assert.equal((await f.wait()).status, "approval");
+});
