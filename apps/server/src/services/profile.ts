@@ -41,6 +41,11 @@ export async function loadProfile(
       : { version: "", reason: null };
   const runtimes: Record<string, { version: string; reason?: string | null }> =
     { codex: info, claude, qoder };
+  if (selected === "claude-managed") {
+    runtimes[selected] = demo
+      ? { version: "Claude Managed Agents · demo", reason: null }
+      : await adapter.inspect(selected);
+  }
   if (selected.startsWith("llm:")) {
     check(!demo, "CLOUD_CONFIG");
     runtimes[selected] = await adapter.inspect(selected, digest(account));

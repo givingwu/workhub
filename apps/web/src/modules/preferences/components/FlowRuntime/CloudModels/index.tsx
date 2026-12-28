@@ -1,64 +1,28 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Check, Cloud } from "lucide-react";
-import { sessionOptions } from "@/services/Workspace.service";
-import { rpc, type Payload } from "@/services/WorkhubApi.service";
-import { Skeleton } from "@/components/Skeleton";
-import { message } from "@/locales/workspace";
-import type { Session, T } from "@/models/Workspace.model";
-import { providers, modelConfig } from "@workhub/contracts/cloud";
-
-type Change = Omit<Payload<"cloudModels">, "owner">;
+import { Plus } from "lucide-react";
+import {
+  providers,
+  mainlandProviders,
+  modelConfig,
+} from "@workhub/contracts/cloud";
+import type { T } from "@/models/Workspace.model";
+import type { useCloudModels } from "../cloud-models.hook";
 export default function CloudModels({
-  session,
   t,
   checking,
-  enable,
+  directory,
 }: {
-  session: Session;
   t: T;
   checking: boolean;
-  enable: (id: Session["flowRuntime"]) => Promise<void>;
+  directory: ReturnType<typeof useCloudModels>;
 }) {
-  const { owner, flowRuntime } = session;
-  const client = useQueryClient();
-  const queryKey = ["cloudModels", owner];
-  const models = useQuery({
-    queryKey,
-    queryFn: async ({ signal }) => {
-      const result = await rpc.cloudModels({ owner }, signal);
-      if (!signal.aborted && result.selected !== flowRuntime && !checking)
-        void client.invalidateQueries({ queryKey: sessionOptions.queryKey });
-      return result.models;
-    },
-    refetchInterval: 15000,
-    refetchOnWindowFocus: true,
-  });
+  const { setError, busy, save } = directory;
   const [adding, setAdding] = useState(false);
-  const [provider, setProvider] = useState<keyof typeof providers>("OpenAI");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  async function save(change: Change) {
-    setBusy(true);
-    setError("");
-    try {
-      const { models: rows } = await rpc.cloudModels({ owner, ...change });
-      await client.cancelQueries({ queryKey });
-      client.setQueryData(queryKey, rows);
-      setAdding(false);
-    } catch (e) {
-      setError(message((e as Error).message, t));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const [provider, setProvider] = useState<keyof typeof providers>("DeepSeek");
   const disabled = busy || checking;
-  const missing =
-    flowRuntime?.startsWith("llm:") &&
-    models.data &&
-    !models.data.some((item) => item.id === flowRuntime);
   return (
     <>
+      {" "}
       <div className="flex items-center justify-between gap-2">
         <h3 className="hint">{t("云端模型", "Cloud models")}</h3>
         <button
@@ -94,7 +58,9 @@ export default function CloudModels({
               );
               return;
             }
-            void save({ add: result.data });
+            void save({ add: result.data }).then((ok) => {
+              if (ok) setAdding(false);
+            });
           }}
         >
           <div className="grid sm:grid-cols-2 gap-3">
@@ -109,9 +75,20 @@ export default function CloudModels({
                   setError("");
                 }}
               >
-                {Object.keys(providers).map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
+                <optgroup label={t("中国大陆", "Mainland China")}>
+                  {Object.entries(mainlandProviders).map(([id, label]) => (
+                    <option value={id} key={id}>
+                      {label}
+                    </option>
+                  ))}
+                </optgroup>
+                <optgroup label={t("国际", "International")}>
+                  {Object.keys(providers)
+                    .filter((id) => !Object.hasOwn(mainlandProviders, id))
+                    .map((id) => (
+                      <option key={id}>{id}</option>
+                    ))}
+                </optgroup>
               </select>
             </label>
             <label>
@@ -120,10 +97,11 @@ export default function CloudModels({
                 key={provider}
                 name="model"
                 className="block mt-1 w-full"
-                placeholder={t(
-                  "输入服务商提供的模型 ID",
-                  "Enter provider model ID",
-                )}
+                placeholder={
+                  provider === "Volcengine"
+                    ? t("模型 ID 或 ep-… 接入点", "Model or ep-… endpoint ID")
+                    : t("输入服务商提供的模型 ID", "Enter provider model ID")
+                }
                 required
                 disabled={busy}
               />
@@ -155,84 +133,12 @@ export default function CloudModels({
           </button>
         </form>
       )}
-      {error && (
-        <p className="text-bad text-sm" role="alert">
-          {error}
-        </p>
-      )}
-      {models.isPending ? (
-        <Skeleton kind="line" />
-      ) : models.isError ? (
-        <p role="alert" className="hint">
-          {t("无法读取模型。", "Could not load models.")}{" "}
-          <button className="btn" onClick={() => void models.refetch()}>
-            {t("重试", "Retry")}
-          </button>
-        </p>
-      ) : models.data.length === 0 ? (
-        !adding && <p className="hint">{Object.keys(providers).join(" · ")}</p>
-      ) : (
-        <>
-          <div className="border divide-y rounded-xl px-4">
-            {models.data.map((item) => (
-              <div
-                className="flex flex-wrap items-center gap-3 py-3 text-[13px]"
-                key={item.id}
-              >
-                <Cloud className="text-muted" />
-                <div className="min-w-24 flex-1 wrap-anywhere">
-                  <div className="font-medium">{item.provider}</div>
-                  <div className="hint">{item.model}</div>
-                </div>
-                {flowRuntime === item.id ? (
-                  <span className="row text-xs">
-                    <Check />
-                    {t("已启用", "Active")}
-                  </span>
-                ) : (
-                  <>
-                    <button
-                      className="btn"
-                      disabled={disabled}
-                      onClick={() => void enable(item.id)}
-                    >
-                      {t("启用", "Enable")}
-                    </button>
-                    <button
-                      disabled={disabled}
-                      className="text-muted hover:text-bad"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            t(
-                              "确认移除此模型和本机密钥？",
-                              "Remove this model and its local key?",
-                            ) +
-                              " " +
-                              item.model,
-                          )
-                        )
-                          void save({ remove: item.id });
-                      }}
-                    >
-                      {t("移除", "Remove")}
-                    </button>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-          <p className="text-warn text-xs">
-            {t(
-              "启用后，新运行会将议题、备注、验收条件、Bot 指令、历史和检查输出发给所选服务商，可能含代码并产生费用。",
-              "New runs send issues, notes, criteria, Bot instructions, history and check output to the enabled provider. These may include code and incur charges.",
-            )}
-          </p>
-        </>
-      )}
-      {missing && (
-        <p role="alert" className="text-bad text-sm">
-          {message("CLOUD_CONFIG", t)}
+      {!adding && (
+        <p className="hint">
+          {t(
+            "支持 DeepSeek、通义千问、Kimi、智谱、豆包等。验证通过后，在上方选择模型。",
+            "Supports DeepSeek, Qwen, Kimi, GLM, Doubao and more. Select the saved model above.",
+          )}
         </p>
       )}
     </>

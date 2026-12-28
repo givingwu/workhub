@@ -963,7 +963,7 @@ exec "${git}" "\${args[@]}"
   assert.ok((await service.visualReport(result)).includes(draft.html_url));
 });
 
-for (const runtime of ["qoder", "llm:" + "f".repeat(64)])
+for (const runtime of ["qoder", "claude-managed", "llm:" + "f".repeat(64)])
   test(
     runtime.slice(0, 5) +
       " dispatch pins the preview target and keeps Bot execution local",
@@ -982,7 +982,9 @@ for (const runtime of ["qoder", "llm:" + "f".repeat(64)])
           runtime:
             runtime === "qoder"
               ? "Qoder Cloud Agents · v2 · fixture"
-              : "Cloud LLM · OpenAI · fixture",
+              : runtime === "claude-managed"
+                ? "Claude Managed Agents · v2 · fixture"
+                : "Cloud LLM · OpenAI · fixture",
         };
       };
       const p = await f.preview();

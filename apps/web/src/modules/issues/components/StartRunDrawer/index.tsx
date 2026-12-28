@@ -169,6 +169,7 @@ export default function StartRunDrawer(props: StartRunProps) {
                     )}
                   </p>
                   {(flowRuntime === "qoder" ||
+                    flowRuntime === "claude-managed" ||
                     flowRuntime?.startsWith("llm:")) && (
                     <p className="text-sm text-warn">
                       {t(

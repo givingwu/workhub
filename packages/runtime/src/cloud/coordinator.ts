@@ -1,10 +1,11 @@
 import { ModelDirectory } from "./cloud.ts";
-import { qoder } from "./qoder.mts";
+import { isManagedAgent } from "@workhub/contracts/cloud";
+import { managedRuntime } from "./qoder.mts";
 import type { Runtime, RuntimeInput } from "../types.ts";
 export const coordinator: Runtime = {
   async run(input: RuntimeInput) {
     const { agent } = input;
-    if (agent.runtime !== "qoder" && !agent.runtime.startsWith("llm:"))
+    if (!isManagedAgent(agent.runtime) && !agent.runtime.startsWith("llm:"))
       throw Error("QODER_POLICY");
     if (
       agent.id !== "main-agent" ||
@@ -23,13 +24,17 @@ export const coordinator: Runtime = {
       input.signal,
       AbortSignal.timeout(agent.timeout * 60000),
     ]);
-    if (agent.runtime !== "qoder")
+    if (!isManagedAgent(agent.runtime))
       return new ModelDirectory().run(
         agent.runtime,
         agent.cloudTarget,
         input.prompt,
         signal,
       );
-    return qoder().run(input.prompt, agent.cloudTarget, signal);
+    return managedRuntime(agent.runtime).run(
+      input.prompt,
+      agent.cloudTarget,
+      signal,
+    );
   },
 };

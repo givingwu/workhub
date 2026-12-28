@@ -61,7 +61,7 @@ try {
       .evaluate((el) => el instanceof HTMLImageElement && el.naturalWidth > 0),
   );
   await shot("settings-after");
-  await btn("连接").click();
+  await btn("连接 Qoder Cloud Agents").click();
   await btn("连接并启用").waitFor();
   await shot("connect");
   await btn("连接并启用").click();
@@ -69,6 +69,11 @@ try {
   await p.reload();
   await p.getByText("已启用", { exact: true }).waitFor();
   await shot("cloud");
+  await btn("连接 Claude Managed Agents").click();
+  await btn("连接并启用").click();
+  await p
+    .locator('input[value="claude-managed"]:checked')
+    .waitFor({ state: "attached" });
   const claude = p.getByRole("radio", { name: /Claude Code/ });
   await claude.click();
   await p.waitForFunction(
@@ -205,13 +210,14 @@ try {
   });
   let attempts = 0;
   const entry = {
-    provider: "OpenAI",
+    provider: "Zhipu",
     model: "fixture",
     id: "llm:" + "b".repeat(64),
   };
   await p.route("**/api/cloudModels", async (route) => {
     const { add } = route.request().postDataJSON();
     if (add) {
+      assert.equal(add.provider, entry.provider);
       assert.equal(add.model, entry.model);
       if (++attempts === 1) {
         await route.fulfill({ status: 400, json: { error: "CLOUD_AUTH" } });
@@ -225,6 +231,14 @@ try {
   await p.goto("about:blank");
   await p.goto(url + "/#/settings");
   await btn("添加模型").click();
+  const provider = p.locator("form select");
+  await provider.selectOption(entry.provider);
+  assert.equal(
+    await provider.locator("optgroup").first().locator("option").count(),
+    8,
+  );
+  await p.getByText("Qoder Cloud Agents", { exact: true }).waitFor();
+  await p.getByText("Claude Managed Agents", { exact: true }).waitFor();
   const model = p.locator("input[name=model]");
   const key = p.locator("input[name=key]");
   await model.fill(entry.model);
@@ -236,6 +250,28 @@ try {
   await p.getByText(entry.model, { exact: true }).waitFor();
   assert.equal(await key.count(), 0);
   assert.equal(attempts, 2);
+  const cloudOption = p.getByRole("radio", { name: /fixture/ });
+  assert.equal(await cloudOption.isChecked(), false);
+  assert.equal(
+    await p.locator('input[name="flow-runtime"]:checked').inputValue(),
+    "codex",
+  );
+  await p.route("**/api/flowRuntime", async (route) => {
+    const { kind } = route.request().postDataJSON();
+    assert.equal(kind, entry.id);
+    const response = await p.request.post(url + "/api/session", {
+      headers: { Origin: url },
+      data: {},
+    });
+    await route.fulfill({
+      json: { ...(await response.json()), demo: false, flowRuntime: kind },
+    });
+  });
+  await cloudOption.click();
+  await p
+    .locator('input[value="' + entry.id + '"]:checked')
+    .waitFor({ state: "attached" });
+
   assert.ok(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   );

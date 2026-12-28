@@ -163,17 +163,23 @@ For a new task on an issue whose earlier draft has merged, set an explicit `deli
 
 ## FlowAgent 云端模型
 
-打开 Settings → General → FlowAgent runtime → Cloud models。选择服务商，填写完整模型 ID 和该服务商专用的 API Key。验证会发送一条固定 JSON 测试提示，可能计费，不包含 Issue。验证成功后单独点击启用。模型 ID 由用户指定，不枚举供应商账号下的模型。
+打开 Settings → General → Agent runtime → Cloud models。选择服务商，填写完整模型 ID 和该服务商专用的 API Key。验证会发送一条固定 JSON 测试提示，可能计费，不包含 Issue。验证成功后，在上方 Agent runtime 列表中选择该模型，与 Codex 和 Claude Code 共用一组单选项。添加不会自动切换默认值。模型 ID 由用户指定，不枚举供应商账号下的模型。
 
-支持 OpenAI、Anthropic、Gemini、DeepSeek、Qwen（中国内地）、Moonshot（中国内地）、Mistral、Groq、xAI、OpenRouter。使用兼容 Chat Completions 或 Anthropic Messages 的文本模型。只向所选服务商的预设 HTTPS 接口发送密钥，不跟随重定向。
+中国大陆分组支持 DeepSeek、通义千问、Kimi、智谱 GLM、火山方舟（豆包）、百度千帆、硅基流动和 MiniMax。火山方舟可填写已开通的接入点 ID。国际分组支持 OpenAI、Anthropic、Gemini、Mistral、Groq、xAI 和 OpenRouter。使用兼容 Chat Completions 或 Anthropic Messages 的文本模型。只向所选服务商的预设 HTTPS 接口发送密钥，不跟随重定向。
 
 密钥按工作台账号隔离，存放在 Workhub 数据目录的 cloud-models 子目录中。文件是明文，Unix 权限 600，勿提交到仓库或分享备份。重复添加同一服务商和模型可替换密钥。保存立即生效，其他打开的设置页每 15 秒同步。切回本机后可移除未被活动 Run 占用的模型。
 
 启用后，新的调度请求可能把议题、代码片段、验收条件、Bot 指令和检查输出传给该服务商。请先确认数据允许外发。仅 FlowAgent 使用云端模型，Bot、Git、工具和审批权限不变。切换模型后需要重新预览，既有 Run 保留原模型。模型不可用时不自动切换服务商。AGY 等尚未适配的 CLI 仅按文件名检测，不会自动执行。
 
-## Qoder Cloud Agents (optional)
+## Cloud agents
 
-Use a dedicated Qoder agent with no tools, skills, MCP or subagents and an isolated environment. Supply `WORKHUB_QODER_TOKEN` (Qoder PAT), `WORKHUB_QODER_AGENT_ID` and `WORKHUB_QODER_ENVIRONMENT_ID` to the server process at startup through your secret manager. Keep credentials out of repository files. For hot reload, save a private `qoder.json` file (Unix mode 600) in the Workhub data directory with keys `token`, `agent` and `environment`. This file takes precedence over startup variables. Open Settings → General → FlowAgent runtime → Cloud agents → Qoder Cloud Agents → Connect and enable. Demo mode simulates this connection.
+Settings → General → Agent runtime → Cloud agents lists Qoder Cloud Agents and Claude Managed Agents. Both require a dedicated agent without tools, MCP, skills or subagents. Only connect a service approved to receive issue content, code fragments and check results. Configuration files are machine-wide, so use separate Workhub data directories for separate trust boundaries.
+
+For [Claude Managed Agents](https://platform.claude.com/docs/en/managed-agents/sessions), create a private `claude-managed.json` in the Workhub data directory (Unix mode 600) with `token` (Anthropic API key), `agent` (agent ID), and `environment` (environment ID). Use Connect and enable. Workhub verifies the agent and environment, pins the version in the preview, checks session resources before sending the task and requests archival after dispatch.
+
+### Qoder Cloud Agents (optional)
+
+Use a dedicated Qoder agent with no tools, skills, MCP or subagents and an isolated environment. Supply `WORKHUB_QODER_TOKEN` (Qoder PAT), `WORKHUB_QODER_AGENT_ID` and `WORKHUB_QODER_ENVIRONMENT_ID` to the server process at startup through your secret manager. Keep credentials out of repository files. For hot reload, save a private `qoder.json` file (Unix mode 600) in the Workhub data directory with keys `token`, `agent` and `environment`. This file takes precedence over startup variables. Open Settings → General → Agent runtime → Cloud agents → Qoder Cloud Agents → Connect and enable. Demo mode simulates this connection.
 
 Workhub checks the agent and environment before selecting Qoder for this workspace. The run preview pins the target and agent version. Each dispatch uses a fresh [Qoder session](https://docs.qoder.com/cloud-agents/api/sessions/create) and reads its [events](https://docs.qoder.com/cloud-agents/api/sessions/events/list). The coordinator must return a JSON decision. Workhub validates the decision locally and keeps Bot execution, Git and approval controls local.
 

@@ -192,7 +192,7 @@ export function draft(p: Preview, root: string | null, browserRunner?: string) {
     revision: 1,
     executionMode: "react" as const,
     flowRuntime: p.flowRuntime ?? "codex",
-    ...(p.flowRuntime === "qoder" || p.flowRuntime?.startsWith("llm:")
+    ...(p.flowRuntime && p.flowRuntime !== "codex" && p.flowRuntime !== "claude"
       ? { cloudTarget: p.runtime }
       : {}),
     maxAssignments: writeFiles ? autonomousAssignments : policy.maxAssignments,

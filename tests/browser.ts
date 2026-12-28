@@ -225,7 +225,7 @@ try {
   await p.setViewportSize({ width: 1024, height: 768 });
   await p.getByRole("button", { name: "设置", exact: true }).click();
   await p.getByRole("combobox", { name: "语言" }).selectOption("en");
-  await p.getByRole("heading", { name: "FlowAgent runtime" }).waitFor();
+  await p.getByRole("heading", { name: "Agent runtime" }).waitFor();
   assert.equal(
     await p.locator('input[name="flow-runtime"]:checked').count(),
     1,

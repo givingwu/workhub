@@ -1,3 +1,4 @@
+import { managedAgents, type ManagedAgent } from "@workhub/contracts/cloud";
 import { join } from "node:path";
 import { readFileSync, lstatSync } from "node:fs";
 import { runtimeHome } from "./cloud.ts";
@@ -41,10 +42,12 @@ function verify(agent: Snapshot, id: string) {
   )
     throw new Failure("QODER_POLICY");
 }
-export class QoderRuntime {
+export class ManagedRuntime {
   #config: Config;
   #fetch: typeof fetch;
-  constructor(config: Config, request = fetch) {
+  #kind: ManagedAgent;
+  constructor(config: Config, request = fetch, kind: ManagedAgent = "qoder") {
+    this.#kind = kind;
     this.#config = config;
     this.#fetch = request;
   }
@@ -54,13 +57,22 @@ export class QoderRuntime {
     body?: object,
     discard = false,
   ): Promise<T> {
+    const claude = this.#kind === "claude-managed";
     const response = await this.#fetch(
-      "https://api.qoder.com/api/v1/cloud/" + path,
+      (claude
+        ? "https://api.anthropic.com/v1/"
+        : "https://api.qoder.com/api/v1/cloud/") + path,
       {
         method: body ? "POST" : "GET",
         redirect: "error",
         signal,
         headers: {
+          ...(claude
+            ? {
+                "anthropic-version": "2026-10-21",
+                "anthropic-beta": "managed-agents-2026-04-01",
+              }
+            : {}),
           Authorization: "Bearer " + this.#config.token,
           "Content-Type": "application/json",
         },
@@ -102,7 +114,11 @@ export class QoderRuntime {
       environment,
       revision: snapshot.version,
       version:
-        "Qoder Cloud Agents · v" + snapshot.version + " · " + fingerprint,
+        managedAgents[this.#kind] +
+        " · v" +
+        snapshot.version +
+        " · " +
+        fingerprint,
     };
   }
   async inspect() {
@@ -120,6 +136,7 @@ export class QoderRuntime {
   }
   async run(prompt: string, expected: string, signal: AbortSignal) {
     let path = "",
+      sent = false,
       completed = false;
     try {
       const { agent, environment, revision, version } =
@@ -129,7 +146,11 @@ export class QoderRuntime {
         agent: { type: "agent", id: agent, version: revision },
         environment_id: environment,
       });
-      if (!/^sess_[\w-]+$/.test(session.id))
+      if (
+        !(this.#kind === "qoder" ? /^sess_[\w-]+$/ : /^sesn_[\w-]+$/).test(
+          session.id,
+        )
+      )
         throw new Failure("QODER_UNAVAILABLE");
       path = "sessions/" + session.id;
       verify(session.agent, agent);
@@ -140,6 +161,7 @@ export class QoderRuntime {
         !empty(session.vault_ids)
       )
         throw new Failure("QODER_POLICY");
+      sent = true;
       await this.#request(
         path + "/events",
         signal,
@@ -189,11 +211,14 @@ export class QoderRuntime {
       throw e instanceof Failure ? e : new Failure("QODER_UNAVAILABLE");
     } finally {
       if (path) {
-        for (const action of completed ? ["archive"] : ["cancel", "archive"])
+        const claude = this.#kind === "claude-managed";
+        for (const action of completed || !sent
+          ? ["archive"]
+          : [claude ? "events" : "cancel", "archive"])
           await this.#request(
             path + "/" + action,
             AbortSignal.timeout(3000),
-            {},
+            action === "events" ? { events: [{ type: "user.interrupt" }] } : {},
             true,
           ).catch(() => {});
       }
@@ -206,8 +231,9 @@ const fallback = {
   environment: process.env.WORKHUB_QODER_ENVIRONMENT_ID,
 };
 // Resolve per operation, keeping one consistent credential throughout a session.
-export function qoder() {
-  const path = join(runtimeHome(), "qoder.json");
+export function managedRuntime(kind: ManagedAgent) {
+  const make = (config: Config = {}) => new ManagedRuntime(config, fetch, kind);
+  const path = join(runtimeHome(), kind + ".json");
   try {
     const file = lstatSync(path);
     if (
@@ -215,17 +241,17 @@ export function qoder() {
       file.size > 8192 ||
       (process.platform !== "win32" && file.mode & 0o077)
     )
-      return new QoderRuntime({});
+      return make();
     const { token, agent, environment } = JSON.parse(
       readFileSync(path, "utf8"),
     );
     if ([token, agent, environment].every((v) => typeof v === "string"))
-      return new QoderRuntime({ token, agent, environment });
+      return make({ token, agent, environment });
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT")
-      return new QoderRuntime(fallback);
+      return make(kind === "qoder" ? fallback : {});
   }
-  return new QoderRuntime({});
+  return make();
 }
 // Child processes, including local checks, must not inherit the service credential.
 delete process.env.WORKHUB_QODER_TOKEN;

@@ -18,20 +18,20 @@ export const message = (code: string, t: T) =>
       "Cloud models can only coordinate without tools.",
     ),
     QODER_CONFIG: t(
-      "请检查服务端的 Qoder 配置并重新预览。",
-      "Check the server's Qoder configuration and preview again.",
+      "请检查服务端的云端智能体配置并重新预览。",
+      "Check the server's cloud agent configuration and preview again.",
     ),
     QODER_POLICY: t(
-      "请使用无工具、技能、MCP、子代理和挂载资源的独立 Qoder Agent。",
-      "Use an isolated Qoder agent without tools, skills, MCP, subagents or mounted resources.",
+      "请使用无工具、技能、MCP、子代理和挂载资源的独立云端智能体。",
+      "Use an isolated cloud agent without tools, skills, MCP, subagents or mounted resources.",
     ),
     QODER_AUTH: t(
-      "Qoder 认证失败，请检查服务端授权。",
-      "Qoder authentication failed. Check server permissions.",
+      "云端智能体认证失败，请检查服务端授权。",
+      "Cloud agent authentication failed. Check server permissions.",
     ),
     QODER_UNAVAILABLE: t(
-      "Qoder 服务暂不可用，请检查网络和配置。",
-      "Qoder unavailable. Check connectivity and configuration.",
+      "云端智能体服务暂不可用，请检查网络和配置。",
+      "Cloud agent unavailable. Check connectivity and configuration.",
     ),
     PICKER: t(
       "无法打开目录选择器。请在桌面环境运行，Linux 需安装 Zenity。",
