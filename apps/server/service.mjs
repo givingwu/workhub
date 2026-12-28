@@ -1,4 +1,3 @@
-import { detectTools } from "./workspaces.mjs";
 import {
   settings,
   saveSettings,
@@ -6,6 +5,14 @@ import {
   describe,
 } from "@workhub/bots/capabilities.mjs";
 
+import {
+  accounts,
+  remember,
+  restoreAccounts,
+  openFolder,
+  localProjects,
+  detectTools,
+} from "./workspaces.mjs";
 import { mkdirSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { homedir } from "node:os";
@@ -25,6 +32,7 @@ const adapter = demo ? new Demo(root) : new LocalRunner(root);
 
 if (!demo) mkdirSync(root, { recursive: true });
 export const engine = demo ? new DemoStore() : new FlowService(root, adapter);
+if (!demo) restoreAccounts(engine.db);
 const runner = runnerClient(adapter.id, localTransport(adapter, engine));
 const flow = runner.flow;
 const verifying = new Map();
@@ -41,7 +49,7 @@ const equal = (a, b) => digest(a) === digest(b);
 export async function dispatch(action, b) {
   const original = engine.get("account");
   const data = await api(action, b);
-  if (!["connect", "disconnect"].includes(action))
+  if (!["connect", "disconnect", "folder", "switchAccount"].includes(action))
     check(equal(original, engine.get("account")), "AUTH");
   if (action === "session" && data.account) data.owner = digest(data.account);
   return data;
@@ -49,23 +57,54 @@ export async function dispatch(action, b) {
 async function api(action, b) {
   const account = engine.get("account");
   const runs = () => engine.runs().filter((r) => equal(r.account, account));
-  if (action === "disconnect") {
+  function canLeave() {
+    check(equal(account, engine.get("account")), "AUTH");
     check(
       !engine.deliveries?.size && !engine.locks?.size && !runs().some(active),
       "ACTIVE",
     );
+  }
+  if (action === "folder") {
+    check(!account, "AUTH");
+    const a = await openFolder(engine, demo);
+    if (!a) return { opened: false };
+    canLeave();
+    remember(engine, a);
+    engine.put("account", a);
+    return { opened: true };
+  }
+  if (action === "switchAccount") {
+    check(account ? b.owner === digest(account) : !b.owner, "AUTH");
+    canLeave();
+    const target = accounts(engine).find((item) => item.key === b.key)?.account;
+    check(target, "AUTH");
+    if (target.provider !== "Local") {
+      const verified = await runner
+        .platform(target.provider, target.host)
+        .account();
+      check(equal(target, verified), "ACCOUNT_MISMATCH");
+    }
+    canLeave();
+    engine.previews.clear();
+    remember(engine, target);
+    engine.put("account", target);
+    return {};
+  }
+  if (action === "disconnect") {
+    canLeave();
+    if (account) remember(engine, account);
     engine.put("account", null);
     engine.previews.clear();
     return {};
   }
   if (action === "connect") {
     check(!account, "AUTH");
-    const host =
-      b.provider === "GitLab"
-        ? normalizeHost(b.host ?? "gitlab.com")
-        : undefined;
+    const host = normalizeHost(
+      b.host ?? (b.provider === "GitLab" ? "gitlab.com" : "github.com"),
+    );
     const a = await runner.platform(b.provider, host).account();
     check(!engine.get("account"), "AUTH");
+    remember(engine, a);
     engine.put("account", a);
     if (demo && !engine.runs().some((r) => equal(a, r.account)))
       await adapter.seed(engine, a);
@@ -73,11 +112,20 @@ async function api(action, b) {
   }
   if (!account) {
     check(action === "session", "AUTH");
-    return { demo, gitlabHosts: demo ? [] : await instances() };
+    return {
+      demo,
+      accounts: accounts(engine),
+      gitlabHosts: demo ? [] : await instances(),
+    };
   }
-  const platform = runner.platform(account.provider, account.host);
+  const local = account.provider === "Local";
+  const platform = local
+    ? null
+    : runner.platform(account.provider, account.host);
   // Only stable account fields participate in ownership checks.
-  const { avatarUrl, ...currentAccount } = await identity(platform, account);
+  const { avatarUrl, ...currentAccount } = local
+    ? account
+    : await identity(platform, account);
   check(
     equal(account, currentAccount) && equal(account, engine.get("account")),
     "AUTH",
@@ -111,9 +159,17 @@ async function api(action, b) {
       runtime: runtimes[config.flowRuntime].version,
       runtimes,
       detected,
+      accounts: accounts(engine),
       roster: config.editor.entries.map((b) => describe(b, runtimes)),
       candidates: catalog(config, info.version, info.reason, runtimes),
     };
+  }
+  if (local) {
+    if (action === "projects")
+      return b.page === 1 ? localProjects(engine, account, demo) : [];
+    if (action === "states") return [];
+    if (action === "list") return { issues: [], more: false };
+    check(false, "ACCESS");
   }
   if (action === "resolve") return parseLink(account, b.url);
   if (["projects", "list"].includes(action)) {

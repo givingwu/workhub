@@ -18,7 +18,7 @@ const strings = array(text),
 const provider = z.enum(["GitHub", "GitLab"]);
 const kind = z.enum(["codex", "claude"]);
 const account = object({
-  provider,
+  provider: z.enum(["GitHub", "GitLab", "Local"]),
   host: required,
   login: required,
   id: required,
@@ -311,7 +311,9 @@ const entry = {
   mcp: strings,
 };
 const editor = { bindings: dictionary, revision: required };
+const saved = opt(array(object({ key: required, account })));
 const profile = {
+  accounts: saved,
   flowRuntime: opt(kind),
   runtimes: opt(z.record(text, object({ version: text, reason: maybe(text) }))),
   detected: opt(strings),
@@ -335,7 +337,7 @@ const readProfile = {
   editor: opt(profile.editor),
 };
 const signedIn = object({ ...readProfile, owner: required });
-const guest = body({ demo: flag, gitlabHosts: strings });
+const guest = body({ demo: flag, gitlabHosts: strings, accounts: saved });
 const owned = { owner: required },
   page = positive.check(z.lt(10000));
 const target = { ...owned, ...reference },
@@ -350,6 +352,11 @@ export const contracts = {
     input: body({ provider, host: opt(text) }),
     output: object({ account }),
   },
+  switchAccount: {
+    input: body({ owner: opt(required), key: required }),
+    output: empty,
+  },
+  folder: { input: empty, output: object({ opened: flag }) },
   flowRuntime: { input: body({ ...owned, kind }), output: object(profile) },
   disconnect: { input: empty, output: empty },
   projects: {

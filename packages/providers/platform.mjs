@@ -66,7 +66,7 @@ export class Platform {
     check(["GitHub", "GitLab"].includes(provider));
     this.provider = provider;
     this.gh = provider === "GitHub";
-    this.host = this.gh ? "github.com" : normalizeHost(host ?? "gitlab.com");
+    this.host = normalizeHost(host ?? (this.gh ? "github.com" : "gitlab.com"));
     check(/^[a-z0-9.-]+$/.test(this.host));
   }
   async api(path) {
@@ -75,7 +75,7 @@ export class Platform {
         await exec(
           this.gh ? "gh" : "glab",
           ["api", "--hostname", this.host, path],
-          this.gh ? {} : { env: glabEnv() },
+          { env: glabEnv() },
         ),
       );
     } catch {

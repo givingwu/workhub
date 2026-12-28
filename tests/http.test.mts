@@ -92,6 +92,8 @@ it("rejects missing, mixed or extra operation fields before touching the runner"
     ["start", { ...ref, id: "run", criteria: ["changed"] }],
     ["list", { ...ref, page: 0 }],
     ["projects", { page: 2 }],
+    ["folder", { path: "/tmp" }],
+    ["switchAccount", { owner: "o", host: "example.com" }],
     ["flowRuntime", invalidRuntime],
     ["events", {}],
     ["disconnect", { owner: "o" }],

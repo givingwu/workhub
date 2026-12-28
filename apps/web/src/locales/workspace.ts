@@ -1,6 +1,18 @@
 import type { T, State } from "../models/Workspace.model";
 export const message = (code: string, t: T) =>
   ({
+    PICKER: t(
+      "无法打开目录选择器。请在桌面环境运行，Linux 需安装 Zenity。",
+      "Cannot open the folder picker. Use a desktop session with Zenity on Linux.",
+    ),
+    FOLDER: t(
+      "目录不可访问，请检查权限或重新选择目录。",
+      "Check permissions or choose the folder again.",
+    ),
+    ACCOUNT_MISMATCH: t(
+      "本机 CLI 当前登录的账号与记录不符，请先在 CLI 切换账号。",
+      "Switch to the saved identity in your local CLI first.",
+    ),
     DRAFT_PLAN: t(
       "请在本机 checks.json 配置可公开的标题、文件范围、步骤和每项检查，或改为仅本地。",
       "Set a shareable title, files, steps and checks for all criteria in checks.json, or choose local only.",

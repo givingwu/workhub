@@ -189,7 +189,10 @@ function Shell({
     };
   }, []);
   const fail = (error: Error) => setError(error.message);
-  async function connect(provider?: Account["provider"], host?: string) {
+  async function connect(
+    provider?: Exclude<Account["provider"], "Local">,
+    host?: string,
+  ) {
     retryAs("connect");
     setBusy(true);
     setError("");

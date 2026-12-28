@@ -19,7 +19,7 @@ const endpoints: Endpoints = contracts;
 type Dispatch = (action: Action | "events", input: object) => Promise<unknown>;
 
 const policy =
-  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 export function createApp(
   port: number,
@@ -138,7 +138,7 @@ export function createApp(
       }),
       async (c) => {
         const data = await handle(action, c.req.valid("json"));
-        if (action === "disconnect") close();
+        if (["disconnect", "switchAccount"].includes(action)) close();
         if (
           ["start", "seen", "approve", "reject", "stop", "accept"].includes(
             action,
@@ -152,6 +152,8 @@ export function createApp(
   }
   const routes = app
     .post("/api/flowRuntime", ...endpoint("flowRuntime"))
+    .post("/api/switchAccount", ...endpoint("switchAccount"))
+    .post("/api/folder", ...endpoint("folder"))
     .post("/api/session", ...endpoint("session"))
     .post("/api/connect", ...endpoint("connect"))
     .post("/api/disconnect", ...endpoint("disconnect"))

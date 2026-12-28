@@ -43,6 +43,11 @@ function bind<I, O>(
   };
 }
 export const rpc = {
+  folder: bind(client.folder.$post, contracts.folder.output),
+  switchAccount: bind(
+    client.switchAccount.$post,
+    contracts.switchAccount.output,
+  ),
   flowRuntime: bind(client.flowRuntime.$post, contracts.flowRuntime.output),
   session: bind(client.session.$post, contracts.session.output),
   connect: bind(client.connect.$post, contracts.connect.output),

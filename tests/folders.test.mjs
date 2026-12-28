@@ -1,6 +1,47 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Platform } from "../packages/providers/platform.mjs";
+import {
+  mkdtemp,
+  realpath,
+  mkdir,
+  writeFile,
+  symlink,
+  rm,
+} from "node:fs/promises";
+import { join, basename } from "node:path";
+import { tmpdir } from "node:os";
+import { scanFolder } from "../apps/server/folders.mjs";
+import { exec, Platform } from "../packages/providers/platform.mjs";
+import {
+  accounts,
+  remember,
+  restoreAccounts,
+} from "../apps/server/workspaces.mjs";
+
+test("discover nested checkouts and submodules without following links", async (t) => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "workhub-folders-")),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  assert.deepEqual((await scanFolder(root)).repos, []);
+  const sub = join(root, "team", "app");
+  await mkdir(sub, { recursive: true });
+  for (const cwd of [root, sub])
+    await exec("git", ["init", "-b", "test"], { cwd });
+  const link = join(root, "linked");
+  await mkdir(link);
+  await writeFile(join(link, ".git"), "gitdir: ../other");
+  await symlink(root, join(sub, "cycle"), "junction");
+  await symlink(join(root, ".git", "HEAD"), join(sub, "logo.png"));
+  const { repos } = await scanFolder(root);
+  assert.deepEqual(
+    repos.map((r) => r.name),
+    [basename(root), basename(root) + "/linked", basename(root) + "/team/app"],
+  );
+  assert.equal(repos[2].branch, "test");
+  assert.equal(repos[2].icon, undefined);
+  await assert.rejects(scanFolder(join(sub, "cycle")), /FOLDER/);
+});
 test("provider project avatars support relative HTTPS URLs and reject unsafe sources", async () => {
   const p = new Platform("GitLab", "gitlab.com");
   p.api = async () =>
@@ -19,4 +60,30 @@ test("provider project avatars support relative HTTPS URLs and reject unsafe sou
     "team/2",
     "team/3",
   ]);
+});
+test("recent accounts keep identities separate across hosts", () => {
+  const store = new Map();
+  store.put = store.set;
+  const first = {
+    provider: "GitLab",
+    host: "one.example",
+    id: "1",
+    login: "demo",
+  };
+  store.runs = () => [
+    { account: { ...first, extra: "ignored" } },
+    { account: first },
+  ];
+  restoreAccounts(store);
+  assert.deepEqual(
+    accounts(store).map((i) => i.account),
+    [first],
+  );
+  remember(store, first);
+  remember(store, { ...first, host: "two.example" });
+  remember(store, first);
+  assert.deepEqual(
+    accounts(store).map((i) => i.account.host),
+    ["one.example", "two.example"],
+  );
 });

@@ -121,6 +121,9 @@ function command<I, O>(mutationFn: (input: I) => Promise<O>, input: I) {
     .execute(input);
 }
 export const sessionApi = {
+  folder: () => command(() => rpc.folder({}), {}),
+  switchAccount: (input: Payload<"switchAccount">) =>
+    command((data) => rpc.switchAccount(data), input),
   connect: (input: Payload<"connect">) =>
     command((data) => rpc.connect(data), input),
   disconnect: () => command(() => rpc.disconnect({}), {}),
