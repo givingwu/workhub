@@ -14,6 +14,10 @@ export function deliveryMessages(t: T, isUpdate: boolean) {
     unknown: t("请核对远端结果", "Check remote state"),
   };
   const reasons: Record<string, string> = {
+    REPORT: t(
+      "验收报告归档失败，未推送。请检查本地存储和报告大小。",
+      "Report archive failed. Check storage and report size. Nothing was pushed.",
+    ),
     EVIDENCE: t(
       "缺少基准检查、有效复测或独立复核。请查看验收报告。",
       "Check baseline, retest and independent review evidence.",

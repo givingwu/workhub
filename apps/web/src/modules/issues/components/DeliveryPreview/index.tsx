@@ -48,7 +48,19 @@ export default function DeliveryPreview({
           <p>
             {preview.issue.repo} · {publication.branch} → {preview.branch}
           </p>
-          <p>{publication.files.join(", ")}</p>
+          {preview.autoFix && (
+            <p>
+              {t(
+                "FlowAgent 可在下列文件内自动修复、复测并安排独立复核。范围外操作另需授权。",
+                "Authorize FlowAgent to repeat fixes, checks and independent review within these files. Other actions require separate permission.",
+              )}
+            </p>
+          )}
+          <ul className="space-y-1 text-[13px] font-mono">
+            {publication.files.map((file) => (
+              <li key={file}>{file}</li>
+            ))}
+          </ul>
           <p>{preview.scope}</p>
           <p className="text-warn">
             {publication.previous

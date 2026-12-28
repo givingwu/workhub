@@ -150,6 +150,7 @@ type Scoped<
     | "projects"
     | "list"
     | "issue"
+    | "autostart"
     | "preview"
     | "start"
     | "resolve"
@@ -205,9 +206,19 @@ export function workspaceApi(owner: string | undefined) {
           gcTime: 0,
         }),
       ),
+    extensions: (
+      runtime: Payload<"extensions">["runtime"],
+      signal: AbortSignal,
+    ) => scoped((owner) => rpc.extensions({ owner, runtime }, signal)),
+    assist: (data: WithoutOwner<Payload<"assist">>, signal: AbortSignal) =>
+      scoped((owner) => rpc.assist({ ...data, owner }, signal)),
     bots: (data: WithoutOwner<Payload<"bots">>) =>
       scoped((owner) =>
         command((input) => rpc.bots({ ...input, owner }), data),
+      ),
+    autostart: (data: Scoped<"autostart">) =>
+      scoped((owner) =>
+        command((input) => rpc.autostart({ ...input, owner }), data),
       ),
     preview: (data: Scoped<"preview">) =>
       scoped((owner) =>

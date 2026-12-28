@@ -1,10 +1,92 @@
-import { useRef } from "react";
+import VisualReport from "../VisualReport";
+import { useState, useRef } from "react";
 import { Download } from "lucide-react";
 import type { Run, T } from "@/models/Workspace.model";
 import { exportReport } from "../../utils/export-report.util";
 import CriterionEvidence from "../CriterionEvidence";
 
-export default function RunReport({ run, t }: { run: Run; t: T }) {
+export default function RunReport({
+  retry,
+  owner,
+  run,
+  t,
+}: {
+  retry?: () => void;
+  owner: string;
+  run: Run;
+  t: T;
+}) {
+  const [visual, setVisual] = useState(true);
+  if (!run.visualReportVersion)
+    return (
+      <>
+        {!run.acceptancePlan && run.status === "interrupted" && (
+          <section className="panel space-y-2">
+            <h2>
+              {t(
+                "历史验收报告 · 运行已中断",
+                "Historical report · Interrupted",
+              )}
+            </h2>
+            <p>
+              {t(
+                "旧版运行没有归档图文报告。重启后未继续执行，原审批不可复用。",
+                "This older run has no visual archive. Execution stopped after restart and previous approval cannot be reused.",
+              )}
+            </p>
+            {!run.report?.some(
+              (row) => row.observations.length || row.manual?.length,
+            ) && (
+              <p className="text-warn">
+                {t(
+                  "没有记录检查证据或截图，无法确认验收通过。",
+                  "No recorded check evidence or screenshots. Acceptance is unverified.",
+                )}
+              </p>
+            )}
+            {retry && (
+              <button type="button" className="btn" onClick={retry}>
+                {t("重新验收预览", "Preview a new run")}
+              </button>
+            )}
+          </section>
+        )}
+        <ExecutionReport run={run} t={t} />
+      </>
+    );
+  return (
+    <>
+      <div className="inline-flex gap-1 bg-tone p-1 rounded-lg text-[13px] font-medium">
+        {[
+          t("前端验收报告", "Frontend report"),
+          t("执行证据", "Execution evidence"),
+        ].map((label, i) => (
+          <button
+            type="button"
+            key={label}
+            className={
+              "rounded-md py-1.5 px-3 " +
+              (visual === (i === 0)
+                ? "bg-paper shadow-xs"
+                : "text-muted hover:text-ink")
+            }
+            aria-pressed={visual === (i === 0)}
+            onClick={() => setVisual(i === 0)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {visual ? (
+        <VisualReport owner={owner} run={run} t={t} />
+      ) : (
+        <ExecutionReport run={run} t={t} />
+      )}
+    </>
+  );
+}
+
+function ExecutionReport({ run, t }: { run: Run; t: T }) {
   const reportRef = useRef<HTMLDivElement>(null);
   const rows = run.report;
   if (!rows?.length)
@@ -43,7 +125,7 @@ export default function RunReport({ run, t }: { run: Run; t: T }) {
             {run.issue.repo} #{run.issue.number} ·{" "}
             {t("验收报告", "Acceptance report")}
           </h2>
-          <div className="row flex-wrap">
+          <div className="row flex-wrap text-[13px] font-medium">
             {Object.entries(labels).map(([key, label]) => (
               <b
                 className={

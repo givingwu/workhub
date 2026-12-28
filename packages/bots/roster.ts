@@ -1,13 +1,15 @@
+import { bindings as groupTools, validExtensions } from "./discovery.ts";
+import { z } from "zod";
+import { randomUUID } from "node:crypto";
+import { check } from "@workhub/contracts/errors.ts";
+import { builtins, defaults, digest } from "./workflow.mts";
+
 export interface CatalogStore {
   get(key: string): unknown;
   put(key: string, value: unknown): void;
 }
 export type Role = keyof typeof builtins;
-export type BotEntry = Omit<z.infer<typeof entry>, "skills" | "mcp"> & {
-  version: number;
-  skills: string[];
-  mcp: string[];
-};
+export type BotEntry = z.infer<typeof entry> & { version: number };
 interface SavedEntry extends Pick<
   BotEntry,
   "id" | "role" | "name" | "instructions" | "version"
@@ -15,7 +17,7 @@ interface SavedEntry extends Pick<
   enabled?: boolean;
   runtime?: { kind: BotEntry["runtime"] };
   skills?: { id: string }[];
-  mcp?: { serverId: string; tools: string[] }[];
+  mcp?: ReturnType<typeof groupTools>;
 }
 interface SavedCatalog {
   entries?: SavedEntry[];
@@ -25,10 +27,6 @@ interface SavedCatalog {
   bindings?: Record<Role, { id: string }>;
   revision?: string;
 }
-import { z } from "zod";
-import { randomUUID } from "node:crypto";
-import { check } from "@workhub/contracts/errors.ts";
-import { builtins, defaults, digest } from "./workflow.mts";
 
 export const roles = Object.keys(defaults) as Role[];
 const entry = z
@@ -47,8 +45,12 @@ const entry = z
       .refine((v) => !!v.trim()),
     enabled: z.boolean(),
     runtime: z.enum(["codex", "claude"]),
-    skills: z.array(z.enum(["evidence", "regression"])).max(2),
-    mcp: z.array(z.literal("node_version")).max(1),
+    skills: z.array(z.string().max(120)).max(12),
+    mcp: z
+      .array(
+        z.string().regex(/^(?:node_version|(?:codex|claude)-[\w.-]+:[\w.-]+)$/),
+      )
+      .max(32),
   })
   .strict();
 const schema = z
@@ -91,7 +93,9 @@ export function roster(store: CatalogStore, account: unknown) {
       runtime: e.runtime?.kind ?? "codex",
       skills: (e.skills ?? []).map((s) => s.id),
       mcp: (e.mcp ?? []).flatMap((b) =>
-        b.serverId === "workhub" ? b.tools : ["unsupported"],
+        b.serverId === "workhub"
+          ? b.tools
+          : b.tools.map((t) => b.serverId + ":" + t),
       ),
       version: e.version,
     }));
@@ -123,6 +127,10 @@ export function saveRoster(
     ids.set(e.id, id);
     check(id === builtins[e.role] ? e.enabled : !!e.name, "BOT_CONFIG");
     check(new Set(e.skills).size === e.skills.length, "BOT_POLICY");
+    check(
+      new Set(e.mcp).size === e.mcp.length && validExtensions(e),
+      "BOT_POLICY",
+    );
     const version = old
       ? old.version +
         Number(
@@ -137,7 +145,7 @@ export function saveRoster(
       version,
       runtime: { kind: e.runtime },
       skills: e.skills.map((id) => ({ id })),
-      mcp: e.mcp.length ? [{ serverId: "workhub", tools: e.mcp }] : [],
+      mcp: groupTools(e.mcp),
     };
   });
   const selected: Record<string, { id: string; version: number | null }> = {};
@@ -162,5 +170,7 @@ export function problem(bot?: BotEntry) {
   if (!bot?.enabled) return "BOT_BINDING";
   if (!bot.instructions?.trim()) return "BOT_CONFIG";
   const { version: _version, ...input } = bot;
-  return entry.safeParse(input).success ? null : "BOT_POLICY";
+  return entry.safeParse(input).success && validExtensions(input)
+    ? null
+    : "BOT_POLICY";
 }

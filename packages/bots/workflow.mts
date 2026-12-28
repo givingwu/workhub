@@ -1,6 +1,8 @@
+import { bindings, resolveSkills } from "./discovery.ts";
+import { BrowserPlan, browserChecks } from "./browser-plan.mts";
 import { z } from "zod";
 import { PlannedCheck } from "@workhub/contracts/contracts.mts";
-import { policy } from "@workhub/contracts/tools.mts";
+import { autonomousAssignments, policy } from "@workhub/contracts/tools.mts";
 import { check } from "@workhub/contracts/errors.ts";
 import { createHash } from "node:crypto";
 import { readFileSync, existsSync } from "node:fs";
@@ -54,7 +56,9 @@ type Preview = {
   criteria: string[];
   branch: string;
   publishDraft?: boolean;
-  publication?: { branch: string; previous?: string };
+  autoFix?: boolean;
+  generated?: Pick<z.infer<typeof checkPlan>, "criteria" | "checks">;
+  publication?: { files?: string[]; branch: string; previous?: string };
   notes?: string;
   lang?: string;
 };
@@ -76,15 +80,8 @@ const agent = (
   context: write ? "isolated" : "read-only",
   timeout: policy.timeoutMinutes,
   writes: write ? ("worktree" as const) : ("none" as const),
-  skills: (bot?.skills ?? []).map((id) => ({
-    id,
-    name: id,
-    description:
-      id === "evidence"
-        ? "Cite paths, observed behavior and concrete evidence. Separate unverified assumptions."
-        : "Check edge cases and identify regressions. Report uncovered cases.",
-  })),
-  mcpBindings: bot?.mcp.length ? [{ serverId: "workhub", tools: bot.mcp }] : [],
+  skills: bot ? resolveSkills(bot) : [],
+  mcpBindings: bindings(bot?.mcp ?? []),
   runtime: bot?.runtime ?? "codex",
 });
 const checkPlan = z.object({
@@ -97,26 +94,64 @@ const checkPlan = z.object({
   scope: z.string().trim().min(1).max(600).optional(),
   delivery: z
     .object({
+      type: z.string().trim().min(1).max(24).optional(),
+      suffix: z
+        .string()
+        .regex(/^[a-z0-9][a-z0-9-]{0,31}$/)
+        .optional(),
       title: z.string().trim().min(1).max(150),
       files: z.array(z.string().min(1)).min(1).max(100),
     })
     .optional(),
   criteria: z.array(z.string()),
-  checks: z.array(PlannedCheck),
+  checks: z.array(PlannedCheck).default([]),
+  browser: BrowserPlan.optional(),
 });
-export function configuration(root: string, issue: { url: string }) {
+export function configuration(
+  root: string,
+  issue: { url: string; body?: string },
+) {
   const file = join(root, "checks.json");
   if (!existsSync(file)) return;
   try {
-    const data = JSON.parse(readFileSync(file, "utf8"))[issue.url];
-    return data === undefined ? undefined : checkPlan.parse(data);
+    const plans = JSON.parse(readFileSync(file, "utf8"));
+    let data = plans[issue.url];
+    if (data === undefined) {
+      const repository = issue.url.replace(/(?:\/-)?\/issues\/\d+$/, "");
+      const trusted = plans[repository];
+      if (!trusted?.browser?.root || !issue.body) return;
+      const criteria = issue.body.split("\n").flatMap((line) => {
+        const text = line.match(/^\s*[-*] \[ \] (.+)/)?.[1]?.trim();
+        return text ? [text] : [];
+      });
+      if (
+        !criteria.length ||
+        criteria.length > 30 ||
+        criteria.some(
+          (text) =>
+            !/^(?:点击「[^」]+」后显示「[^」]+」|Click "[^"]+" then see "[^"]+")$/i.test(
+              text,
+            ),
+        )
+      )
+        return;
+      // Never inherit remote publishing privileges or executable commands from Issue text.
+      data = { criteria, browser: { root: trusted.browser.root } };
+    }
+    const config = checkPlan.parse(data);
+    if (config.browser) {
+      const generated = browserChecks(config.browser, config.criteria);
+      config.steps = generated.steps;
+      config.checks.push(...generated.checks.map((c) => PlannedCheck.parse(c)));
+    }
+    return config;
   } catch {
     check(false, "WORKFLOW");
   }
 }
 export function draft(p: Preview, root: string | null) {
   const { issue, account, bots, criteria } = p;
-  const config = root ? configuration(root, issue) : undefined;
+  const config = p.generated ?? (root ? configuration(root, issue) : undefined);
   const checks =
     config && digest(config.criteria) === digest(criteria) ? config.checks : [];
   const agents = (Object.keys(builtins) as Role[]).map((role) =>
@@ -133,17 +168,25 @@ export function draft(p: Preview, root: string | null) {
     agents.push(
       agent(b.role, b.instructions, b.role === "fix", b.name, b.version, b),
     );
+  const writeFiles =
+    p.autoFix && p.publishDraft ? p.publication?.files : undefined;
   const workflow = {
     id:
       "autonomous-" +
-      digest([agents, policy, p.flowRuntime ?? "codex"]).slice(0, 20),
+      digest([
+        agents,
+        policy,
+        p.flowRuntime ?? "codex",
+        ...(writeFiles ? [writeFiles, autonomousAssignments] : []),
+      ]).slice(0, 20),
     schemaVersion: 2,
     name: "FlowAgent",
     revision: 1,
     executionMode: "react" as const,
     flowRuntime: p.flowRuntime ?? "codex",
     ...(p.flowRuntime === "qoder" ? { cloudTarget: p.runtime } : {}),
-    maxAssignments: policy.maxAssignments,
+    maxAssignments: writeFiles ? autonomousAssignments : policy.maxAssignments,
+    ...(writeFiles ? { writeFiles } : {}),
     agents,
     steps: [],
   };
@@ -166,7 +209,19 @@ export function draft(p: Preview, root: string | null) {
       url: issue.url,
       title: issue.title,
       description: issue.body,
-      ...(p.publishDraft ? { baselineRequired: true } : {}),
+      ...(p.publishDraft || checks.some((c) => c.requireScreenshot)
+        ? { baselineRequired: true }
+        : {}),
+      ...(p.generated
+        ? {
+            regressions: checks.map((c) => ({
+              id: c.id,
+              scenario: c.command.at(-1),
+            })),
+            verification:
+              "Generated isolated tests. Independently verify that the actual implementation solves the issue; reject tautologies, bypasses and inadequate tests.",
+          }
+        : {}),
       instructions: p.notes,
       language: p.lang,
     }),

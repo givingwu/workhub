@@ -8,4 +8,6 @@ export const BotTool = z.enum([
 ]);
 export type BotToolName = z.infer<typeof BotTool>;
 
+// Baseline plus four repair, retest and independent review cycles.
+export const autonomousAssignments = 1 + 4 * 3;
 export const policy = { maxAssignments: 8, timeoutMinutes: 5 } as const;

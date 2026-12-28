@@ -26,7 +26,7 @@ pnpm demo
 
 在连接页选择「打开本地文件夹」，通过 Runner 所在机器的系统对话框选择目录（Linux 需要 Zenity）。Workhub 在本机保存目录路径，只读扫描当前目录和子目录的独立 Git 仓库，跳过隐藏目录、符号链接、node_modules、链接工作树和子模块。演示模式使用示例目录。远端议题和运行需要连接对应平台。
 
-在登录页直接选择最近使用的工作区，或点击侧栏底部账号切换账号和目录。旁边的齿轮打开设置，可在「运行记录」查看历史。Workhub 复核本机 CLI 身份，不保存登录凭据。同一主机有多个账号时，先在 CLI 选中目标账号。设置支持跟随系统主题，FlowAgent 主调度可按账号选择 Codex 或 Claude Code。其他识别到的 CLI 仅展示安装状态。
+在登录页直接选择最近使用的工作区，或点击侧栏底部账号切换账号和目录。旁边的齿轮打开设置，可在「运行记录」查看指标和历史。Workhub 复核本机 CLI 身份，不保存登录凭据。同一主机有多个账号时，先在 CLI 选中目标账号。设置支持跟随系统主题，FlowAgent 主调度可按账号选择 Codex 或 Claude Code。其他识别到的 CLI 仅展示安装状态。
 
 要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。GitHub Enterprise Server 可在连接页输入 HTTPS 实例域名，先用 `gh auth login --hostname <主机名>` 登录。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。预览要求 Git 已可通过 HTTPS 读取仓库，且主调度和所选 Bot 使用的 CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在新 Run 的预览里显示。
 
@@ -34,9 +34,11 @@ pnpm demo
 
 - A 模式为单机单用户，服务只监听 127.0.0.1。仅在可信本机使用，不对公网或共享网络开放。一个数据目录只启动一个实例。
 - 真实模式默认在 `~/.workhub` 保存 SQLite、议题快照、运行记录与每次独立的 Git 副本。可通过 WORKHUB_HOME 指定其他目录。解绑不会删除历史和副本。不要把数据目录加入版本库。
+- 新 Run 自动归档验收报告。按[截图采集说明](docs/runner.md#visual-acceptance-reports)配置可信检查后，验收页会展示改前和复测图。将 frontend-acceptance 生成的独立 HTML 放入数据目录下的 `reports/<Run ID>.html`（最大 32 MiB），刷新对应议题的「验收」页即可查看截图、筛选场景和复测记录。原有「执行证据」仍可下载。附件仅供本机查看，不参与验收判定或草稿发布。
 - [FlowAgent](packages/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
-- 同一议题最多一个活动 Run。每次授权允许 Fix Bot 在隔离工作树中执行一次写入步骤。确认启动会将任务和相关代码交给 Codex，并允许执行预览中的本机检查。只用于获准的代码和模型。默认仅本地。验收页可下载独立 HTML 报告。按照[交付配置](docs/runner.md#delivery)确认检查和公开范围后，可选验收后推送任务分支并创建或更新草稿。此操作可能触发 CI。不会自动合并或关单。
-- 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。未配置检查时需人工核实条件。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。
+- 对支持的 JavaScript 项目，点击「授权并自动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。先复现问题并验证原有行为，再调度修复。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
+- 同一议题最多一个活动 Run。验收通过后自动推送任务分支，创建或更新带公开验收清单的草稿，可能触发 CI。不会自动合并或关单。验收页可下载独立 HTML 报告。
+- 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。
 - [Runner 边界](docs/runner.md)描述未来 C 的接入位置。
 
 ## 变更与审批

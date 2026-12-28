@@ -1,6 +1,13 @@
+import { commitIdentity } from "../apps/runner/commit-identity.ts";
+import {
+  continueBranch,
+  validBranch,
+  branchFor,
+} from "../apps/runner/task-branch.ts";
 import { incompleteRecord } from "./fixtures/record.ts";
 import type { RunView } from "../apps/runner/acceptance.ts";
 import { LocalRunner } from "../apps/runner/runner.ts";
+import { draftAdapter } from "../packages/providers/drafts.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
@@ -16,6 +23,7 @@ import {
   pushDraftBranch,
 } from "../apps/runner/delivery.ts";
 import { FlowService } from "../apps/runner/flow.ts";
+
 const issue = { number: 16, repo: "group/sub/demo" };
 const config = {
   scope: "Test only",
@@ -170,7 +178,15 @@ test("P4 uses an isolated index and denies unapproved files without touching HEA
       },
     });
   await writeFile(join(root, "index.js"), "new\n");
-  const commit = await prepareCommit({ ...row, base }, {}, git);
+  const identity = await commitIdentity(
+    { provider: "GitHub", host: "github.com", login: "example-user", id: "42" },
+    { api: async () => assert.fail() },
+  );
+  const commit = await prepareCommit({ ...row, base }, identity, git);
+  assert.equal(
+    (await cmd("show", "-s", "--format=%an %cn %ae %ce", commit)).trim(),
+    "example-user example-user 42+example-user@users.noreply.github.com 42+example-user@users.noreply.github.com",
+  );
   assert.equal(await cmd("show", commit + ":index.js"), "new\n");
   assert.equal((await cmd("rev-parse", "HEAD")).trim(), base);
   assert.equal(await cmd("diff", "--cached"), "");
@@ -234,7 +250,7 @@ test("P4 uses an isolated index and denies unapproved files without touching HEA
   );
   assert.equal(await head(), next);
   await writeFile(join(root, "extra"), "private");
-  await assert.rejects(prepareCommit({ ...row, base }, {}, git), /FILES/);
+  await assert.rejects(prepareCommit({ ...row, base }, identity, git), /FILES/);
 });
 test("P4 restart never replays a pending push", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "wh-resume-"));
@@ -277,7 +293,7 @@ test("P4 only continues the recorded draft at its verified head", () => {
     target_project_id: 1,
     author: { username: "dev" },
   };
-  checkDraft(r, item, false, "abc");
+  checkDraft(r, item, draftAdapter("GitLab"), "abc");
   for (const invalid of [
     { draft: false },
     { state: "closed" },
@@ -288,7 +304,8 @@ test("P4 only continues the recorded draft at its verified head", () => {
     { web_url: "https://other.invalid" },
   ]) {
     assert.throws(
-      () => checkDraft(r, { ...item, ...invalid }, false, "abc"),
+      () =>
+        checkDraft(r, { ...item, ...invalid }, draftAdapter("GitLab"), "abc"),
       /STALE/,
     );
   }
@@ -304,8 +321,11 @@ test("P4 only continues the recorded draft at its verified head", () => {
     },
     user: { login: "dev" },
   };
-  checkDraft(r, pr, true, "abc");
-  assert.throws(() => checkDraft(r, pr, true, "moved"), /STALE/);
+  checkDraft(r, pr, draftAdapter("GitHub"), "abc");
+  assert.throws(
+    () => checkDraft(r, pr, draftAdapter("GitHub"), "moved"),
+    /STALE/,
+  );
 });
 test("P3 preserves manual observations with their own snapshot", () => {
   const s = state();
@@ -322,5 +342,116 @@ test("P3 preserves manual observations with their own snapshot", () => {
   assert.deepEqual(
     reportFor(row, s)[0].manual.map((x) => x.current),
     [false, true],
+  );
+});
+
+test("a separate issue branch requires a safe suffix frozen at preview", async () => {
+  const withSuffix = (suffix: string) =>
+    publicationFor(
+      issue,
+      { ...config, delivery: { ...config.delivery, suffix } },
+      plan,
+    );
+  assert.equal(
+    withSuffix("sort-example").branch,
+    "chore/issue-16-sort-example",
+  );
+  assert.throws(() => withSuffix("../main"), /DRAFT_PLAN/);
+  await assert.rejects(
+    pushDraftBranch(
+      () => assert.fail("unexpected push"),
+      "",
+      {
+        ...row,
+        publishDraft: true,
+        publication: { ...row.publication, branch: "workhub/issue-16-other" },
+      },
+      "head",
+    ),
+    /STALE/,
+  );
+});
+
+test("new draft branches use commitlint types and preserve the existing draft ref", async () => {
+  const make = (title: string, type?: string, suffix?: string) =>
+    publicationFor(
+      { ...issue, title: "希望增加排序功能" },
+      { ...config, delivery: { ...config.delivery, title, type, suffix } },
+      plan,
+    );
+  const example = make(
+    "Demonstrate product ID sorting in the virtualized table example",
+    undefined,
+    "sort-example",
+  );
+  assert.equal(example.branch, "feat/issue-16-sort-example");
+  assert.equal(
+    make("fix(table)!: handle empty Rows [skip ci]").branch,
+    "fix/issue-16-handle-empty-rows",
+  );
+  assert.equal(make("修复滚动异常").branch, "fix/issue-16");
+  assert.equal(
+    make("Update guide", "docs").branch,
+    "docs/issue-16-update-guide",
+  );
+  assert.throws(() => make("Update", "feature"), /DRAFT_PLAN/);
+  for (const type of (await import("@commitlint/config-conventional")).default
+    .rules["type-enum"][2]) {
+    const { branch } = branchFor(issue, {
+      type,
+      title: "Fix bad..ref / path and #42",
+    });
+    assert.equal(branch, type + "/issue-16-fix-bad-ref-path-and-42");
+    await exec("git", ["check-ref-format", "--branch", branch]);
+  }
+  const old = {
+    title: "Older title",
+    files: ["index.js"],
+    suffix: "sort-example",
+    branch: "workhub/issue-16-sort-example",
+  };
+  assert.equal(continueBranch(16, example, old).branch, old.branch);
+  assert.throws(
+    () => continueBranch(16, example, { ...old, branch: "main" }),
+    /STALE/,
+  );
+  const renamed = continueBranch(16, make("New title"), make("Original title"));
+  assert.equal(renamed.branch, "feat/issue-16-original-title");
+  assert.ok(validBranch(16, renamed));
+  assert.ok(!validBranch(17, renamed));
+  assert.ok(
+    !validBranch(16, { ...example, branch: "fix/issue-16-sort-example" }),
+  );
+});
+
+test("GitLab uses the authenticated username and its designated commit address; rejects changed identities", async () => {
+  const account = {
+    provider: "GitLab",
+    host: "git.example.org",
+    login: "team_dev",
+    id: "99",
+  };
+  const user = {
+    username: account.login,
+    id: 99,
+    commit_email: "dev@example.org",
+    email: "private@example.org",
+  };
+  const resolve = (data: object) =>
+    commitIdentity(account, {
+      api: async (path) => {
+        assert.equal(path, "user");
+        return data;
+      },
+    });
+  assert.deepEqual(await resolve(user), {
+    name: "team_dev",
+    email: "dev@example.org",
+  });
+  await assert.rejects(resolve({ ...user, id: 100 }), /AUTH/);
+  await assert.rejects(resolve({ ...user, username: "other" }), /AUTH/);
+  await assert.rejects(
+    resolve({ ...user, commit_email: "bad\naddress@example.org" }),
+    /AUTH/,
   );
 });

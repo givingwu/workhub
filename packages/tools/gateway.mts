@@ -1,19 +1,18 @@
 import { createHash } from "node:crypto";
+import { createGatewayPolicy } from "./gateway-policy.ts";
 // A per-attempt MCP capability gateway. CLI agents receive only this server.
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import type { McpDef } from "@workhub/contracts/contracts.mts";
 import {
-  appendFileSync,
-  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, relative, resolve, sep } from "node:path";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { dirname, resolve, sep } from "node:path";
 import { z } from "zod";
-import type { McpDef } from "@workhub/contracts/contracts.mts";
 import { McpConnections } from "./mcp.mts";
 import { ProcessManager } from "./process.mts";
 
@@ -21,6 +20,7 @@ interface Config {
   enabledTools?: string[];
   root: string;
   write: boolean;
+  writeFiles?: string[];
   commands: string[][];
   mcpServers: McpDef[];
   bindings: { serverId: string; tools: string[] }[];
@@ -33,71 +33,7 @@ const root = realpathSync(config.root),
   mcp = new McpConnections(root),
   processes = new ProcessManager(),
   server = new McpServer({ name: "flowtory-capabilities", version: "1.0.0" });
-function pathOf(input: string, write = false) {
-  const target = resolve(root, input);
-  if (target !== root && !target.startsWith(root + sep))
-    throw Error("Path outside the run checkout");
-  const rel = relative(root, target);
-  if (
-    rel.split(sep).some((s) => [".git", ".codex", ".claude"].includes(s)) ||
-    /(^|\/)\.env($|\.(?!example$|sample$))/.test(rel)
-  )
-    throw Error("Sensitive path is not available to the agent");
-  let parent = dirname(target);
-  if (write) {
-    while (!existsSync(parent)) parent = dirname(parent);
-  }
-  const checked = realpathSync(write && !existsSync(target) ? parent : target);
-  if (checked !== root && !checked.startsWith(root + sep))
-    throw Error("Symlink leaves the checkout");
-  return target;
-}
-async function traced(
-  name: string,
-  args: unknown,
-  fn: () => unknown | Promise<unknown>,
-) {
-  const start = Date.now();
-  try {
-    const value = await fn();
-    appendFileSync(
-      config.trace,
-      JSON.stringify({
-        type: "tool.called",
-        name,
-        args,
-        durationMs: Date.now() - start,
-        status: "succeeded",
-        at: new Date().toISOString(),
-      }) + "\n",
-      { mode: 0o600 },
-    );
-    return {
-      content: [
-        {
-          type: "text" as const,
-          text: typeof value === "string" ? value : JSON.stringify(value),
-        },
-      ],
-    };
-  } catch (e) {
-    appendFileSync(
-      config.trace,
-      JSON.stringify({
-        type: "tool.called",
-        name,
-        args,
-        status: "failed",
-        error: (e as Error).message,
-        at: new Date().toISOString(),
-      }) + "\n",
-    );
-    return {
-      isError: true,
-      content: [{ type: "text" as const, text: (e as Error).message }],
-    };
-  }
-}
+const { pathOf, traced } = createGatewayPolicy(root, config);
 const enabled = (tool: string) => config.enabledTools?.includes(tool) ?? true;
 if (enabled("read_artifact") && config.artifactRoot && config.artifacts?.length)
   server.registerTool(
@@ -205,7 +141,14 @@ if (enabled("search"))
             const lines = readFileSync(file, "utf8").split("\n");
             for (let i = 0; i < lines.length; i++)
               if (lines[i].includes(args.text)) {
-                results.push(`${name}:${i + 1}: ${lines[i]}`);
+                // A single minified line can exhaust the entire model process output budget.
+                const line = lines[i],
+                  start = Math.max(0, line.indexOf(args.text) - 160);
+                const excerpt =
+                  (start ? "…" : "") +
+                  line.slice(start, start + 600) +
+                  (line.length > start + 600 ? "…" : "");
+                results.push(`${name}:${i + 1}: ${excerpt}`);
                 if (results.length >= args.maxResults) return results;
               }
           } catch {}

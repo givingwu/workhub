@@ -24,6 +24,8 @@ export default function RunSnapshot({
             <details key={c.id}>
               <summary>
                 {t("已配置的检查", "Configured check")} · {c.id}
+                {c.requireScreenshot &&
+                  t(" · 需要截图", " · Screenshot required")}
               </summary>
               <pre>{JSON.stringify(c.command, null, 2)}</pre>
             </details>

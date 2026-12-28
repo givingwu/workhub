@@ -3,6 +3,7 @@ import { chromium } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
+
 mkdirSync("outputs/access", { recursive: true });
 const port = String(30000 + Math.floor(Math.random() * 6000)),
   url = "http://127.0.0.1:" + port;
@@ -162,6 +163,8 @@ try {
   assert.ok(await claude.isChecked());
   await btn("运行记录").click();
   await p.getByText(/历史记录/).waitFor();
+  await p.getByText(/运行指标/).waitFor();
+  await p.locator("dl dd").first().waitFor();
   await shot("activity");
   await p.reload();
   await p.getByText(/历史记录/).waitFor();

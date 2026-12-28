@@ -7,7 +7,7 @@ import { runnerClient, localTransport } from "../apps/runner/transport.ts";
 import { digest, draft, defaults } from "../packages/bots/workflow.mts";
 import { LocalRunner } from "../apps/runner/runner.ts";
 import { tmpdir } from "node:os";
-import { gitlabOptions } from "../packages/git/gitlab-repository.ts";
+import { gitlabOptions } from "../packages/providers/git/gitlab-repository.ts";
 
 test("canonical GitLab HTTPS origins and exact hosts only", () => {
   for (const raw of ["git.example.net", " https://GIT.example.net/ "])
@@ -115,4 +115,57 @@ test("GitLab Git credentials restricted to the exact HTTPS host", () => {
     "https://user@company.example/repo",
   ])
     assert.throws(() => gitlabOptions(bad));
+});
+
+test("Issue cards use list metadata without changing the execution input", async () => {
+  for (const gh of [true, false]) {
+    const host = gh ? "github.com" : "git.example.org";
+    const platform = new Platform(gh ? "GitHub" : "GitLab", host);
+    const row = {
+      title: "Card",
+      ...(gh
+        ? {
+            number: 9,
+            html_url: "https://github.com/a/b/issues/9",
+            comments: 2,
+          }
+        : {
+            iid: 9,
+            web_url: "https://git.example.org/a/b/-/issues/9",
+            user_notes_count: 2,
+          }),
+      labels: [
+        "old",
+        { name: "bug", color: gh ? "abc123" : "#abc123" },
+        { name: "invalid", color: "url(x)" },
+      ],
+      assignees: [
+        gh
+          ? {
+              login: "dev",
+              avatar_url: "https://avatars.githubusercontent.com/u/1",
+            }
+          : { username: "dev", avatar_url: "/avatar.png" },
+        { username: "qa", avatar_url: "https://name:secret@example.com/path" },
+      ],
+    };
+    platform.api = async (path) => {
+      assert.equal(path.includes("with_labels_details=true"), !gh);
+      return [row];
+    };
+    const [issue] = (await platform.list("a/b", 1)).issues;
+    assert.deepEqual(issue.users, ["dev", "qa"]);
+    assert.deepEqual(issue.avatars, {
+      dev: gh
+        ? "https://avatars.githubusercontent.com/u/1"
+        : "https://git.example.org/avatar.png",
+    });
+    assert.equal(issue.comments, 2);
+    assert.deepEqual(issue.labels, [
+      { name: "old" },
+      { name: "bug", color: "#abc123" },
+      { name: "invalid" },
+    ]);
+    assert.ok(!("labels" in platform.issue("a/b", row)));
+  }
 });

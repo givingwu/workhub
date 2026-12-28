@@ -1,7 +1,7 @@
 import type { BotEntry, Role, CatalogStore } from "./roster.ts";
 import type { AgentDef, WorkflowDef } from "@workhub/contracts/contracts.mts";
 import { historicalPlan } from "./historical-plan.ts";
-
+import { bindings } from "./discovery.ts";
 import { digest } from "./workflow.mts";
 import { botRole, scopedTools } from "./bot-tools.mts";
 import { policy } from "@workhub/contracts/tools.mts";
@@ -149,7 +149,7 @@ export function describe(b: BotEntry, info: RuntimeInfo) {
       timeout: policy.timeoutMinutes,
       writes: b.role === "fix" ? "worktree" : "none",
       skills: b.skills.map((id) => ({ id, name: id })),
-      mcpBindings: b.mcp.length ? [{ serverId: "workhub", tools: b.mcp }] : [],
+      mcpBindings: bindings(b.mcp),
     },
     b.role,
     rt?.version,
@@ -191,7 +191,7 @@ export function catalog(
 }
 type PlanWorkflow = Pick<
   WorkflowDef,
-  "id" | "revision" | "maxAssignments" | "executionMode"
+  "id" | "revision" | "maxAssignments" | "executionMode" | "writeFiles"
 > & { agents: CapabilityAgentWithRole[] };
 function autonomousPlan(workflow: PlanWorkflow, runtime: Runtime) {
   return {
@@ -203,6 +203,8 @@ function autonomousPlan(workflow: PlanWorkflow, runtime: Runtime) {
       .filter((a) => a.role && roles.includes(a.role) && a.id !== "main-agent")
       .map((a) => {
         const bot = capability(a, a.role!, runtime);
+        if (workflow.writeFiles && bot.writeScope === "worktree")
+          bot.approval = "run-scope";
         return bot;
       }),
     steps: [],

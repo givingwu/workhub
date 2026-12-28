@@ -4,7 +4,7 @@
 
 浏览器只调用同源 Workhub Server。Server 通过本机 gh 或 glab 验证身份和读取权限，将运行请求交给 Runner。当前 Server 与 Runner 在同一 Node 进程。Workhub 使用单一工作区账号，Bots 的名称和指令按平台身份保存。切换账号不会在命令行注销用户，活动运行期间禁止切换。
 
-[FlowAgent Core](../packages/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。每轮可以直接选用合适的角色，最多八次分派。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
+[FlowAgent Core](../packages/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。逐步审批模式最多分派八次，启动时授权文件范围的草稿模式最多分派十三次。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
 
 [FlowService](../apps/runner/flow.ts) 将预览和议题关联到执行记录。Workhub 用 Drizzle 读写原 workhub.sqlite 索引，执行记录保留 flowtory/flowtory.sqlite 和原工作树。服务重启后执行中的任务标为中断，新版待审批可恢复。旧版 Mastra 未结束的任务标记中断并使未使用授权失效。升级前应先处理正在运行或待批准的旧任务并备份数据目录。原历史按原始快照展示。
 
@@ -14,7 +14,17 @@
 
 GitLab 预览要求匹配实例的 HTTPS Git 权限。工作台对该仓库使用限定主机的 glab Git 凭据助手，禁用 HTTP 重定向，校验镜像远端，避免全局 SSH 改写影响目标地址。顶部可粘贴多层子组的 /-/issues/ 或 /-/work_items/ 链接，只有能通过议题 API 校验的工作项才可打开。
 
-本地可信配置文件为 WORKHUB_HOME 下的 checks.json，默认路径是 ~/.workhub/checks.json。顶层键是完整议题 URL。每个条目包含 criteria 字符串数组和 checks 数组。各项检查指定 id、criterionIds、command 参数数组和 kind。只有预览中的条件及顺序与配置完全相同才加载命令。界面不接受任意命令。确认启动即授权运行预览列出的检查。运行前请检查命令和仓库来源。补充指令、议题文本和模型输出不会自行转化为命令。未配置检查的任务可记录人工观察，引擎仍按自身策略判断总体结果。
+### 自动生成验收方案
+
+没有匹配的本机配置时，在真实议题中点击「授权并自动运行」。FlowAgent 使用 Codex 或 Claude 分析议题、补充说明和固定基准上的源码。仅在允许模型处理这些数据时启动。当前支持 src、lib、packages 下最多 160 个 JS 或 MJS 文件，源码总计不超过 16 万字符。授权覆盖本次选定的最多 6 个已有源文件。验收条件和范围将随草稿公开。
+
+每条条件对应一个测试。生成的脚本和预期值保存在本机 Run 中，不提交到目标仓库。Runner 在独立的 QuickJS WASM 环境中加载源码，支持同步 ES 模块和有界的 Promise 微任务，可使用内置 Vue 2.7、Vue Router 3.6 和 path-to-regexp 3.3。其他依赖可使用模拟模块，范围说明会列出模拟项。测试不能访问宿主命令、网络或浏览器，不安装目标项目依赖。抽象路由验证不覆盖 DOM 或真机交互。
+
+基准必须同时出现可观测的失败和通过的兼容用例。冻结前额外在内存中试验候选修复，所有用例都必须在候选上通过。试验改动随即丢弃，不写入工作树，也不交给 Fix Bot。方案验证最多尝试三次，无法复现时停止。冻结测试和文件清单后才允许修复。复测或独立复核未通过时不能发布。若同一 GitHub 工作流包含 pull_request 和 npm、pnpm 或 yarn 的 publish 命令，自动方案会附加 `[skip ci]` 以减少误发包风险。该标记也会跳过常规检查，无法保证阻止所有外部工作流。
+
+### 手动配置
+
+如需自定义命令或使用其他技术栈，可提供本地可信配置。配置文件为 WORKHUB_HOME 下的 checks.json，默认路径是 ~/.workhub/checks.json。顶层键是完整议题 URL。每个条目包含 criteria 字符串数组和 checks 数组。各项检查指定 id、criterionIds、command 参数数组和 kind。只有预览中的条件及顺序与配置完全相同才加载命令。界面不接受任意命令。确认启动即授权运行预览列出的检查。运行前请检查命令和仓库来源。补充指令、议题文本和模型输出不会自行转化为命令。
 
 示例回归脚本见 [vue-mfe #8](../examples/vue-mfe-8/check.cjs)。该检查读取工作树的真实源码，隔离模拟模块加载、配置与类型工具，断言自定义斜线、默认点号、多字符分隔符三种调用。使用 Node 的只读文件权限执行，未运行目标仓库的安装脚本或完整测试套件。
 
@@ -24,7 +34,7 @@ GitLab 预览要求匹配实例的 HTTPS Git 权限。工作台对该仓库使�
 
 ## Bots 与执行记录
 
-Bots 页的三个角色分别用于分析、修复与独立复核。名称和指令按实例与账号保存，修改会递增对应版本。启动时校验最新版本，已生成的预览若过期，请重新预览。FlowAgent 从冻结的候选中直接选择执行者。仅 Fix 可在单次审批后写入隔离工作树。更改指令无法启用额外工具。
+Bots 页的三个角色分别用于分析、修复与独立复核。名称和指令按实例与账号保存，修改会递增对应版本。启动时校验最新版本，已生成的预览若过期，请重新预览。FlowAgent 从冻结的候选中直接选择执行者。只有 Fix 可以写入隔离工作树。草稿运行可在启动时授权指定文件，其他运行仍逐步审批。更改指令无法启用额外工具。
 
 工作流快照保存各角色的 ID、版本、指令、运行环境、权限、工具与预算。预留 Skills、MCP 绑定和多个候选的数据结构。P0 没有编辑这些扩展能力的入口。执行时间线按决策事件和动态分派 ID关联任务、实际尝试、审批与证据。审批前和拒绝后都不会凭空产生写入尝试。打开任务可查看该次差异、检查快照、事件类型和产物编号。旧记录优先从冻结工作流还原。
 
@@ -50,7 +60,7 @@ FlowAgent 在原 ReAct 循环中结合议题、基准提交的技术栈线索、
 
 在议题的「验收」页按 Run 查看基准检查、复测、复核意见和证据编号，下载独立 HTML。运行记录保存在本机。工作树变化后原始结果保留，当前结论会标明失效。报告和日志只在可信环境下查看，分享前请复核敏感信息。
 
-草稿是可选授权。在本机 WORKHUB_HOME 的 checks.json 中配置完整 Issue URL、每条验收条件对应的步骤、检查、可公开的范围和精确文件名。命令数组不经过 shell，示例中的绝对路径需要替换为实际位置。以下示例检查组件方法，使用模拟的 Vue 引用。它不覆盖排序和完整应用交互。
+自动生成模式无需配置文件。选择手动配置时，预览中需核对授权范围。在本机 WORKHUB_HOME 的 checks.json 中配置完整 Issue URL、每条验收条件对应的步骤、检查、可公开的范围和精确文件名。命令数组不经过 shell，示例中的绝对路径需要替换为实际位置。以下示例检查组件方法，使用模拟的 Vue 引用。它不覆盖排序和完整应用交互。
 
 ```json
 {
@@ -101,9 +111,49 @@ FlowAgent 在原 ReAct 循环中结合议题、基准提交的技术栈线索、
 }
 ```
 
-在启动抽屉中选择草稿，核对预览。仅对允许触发 CI 的仓库授权，提前检查流水线是否包含部署、发布包或外部通知。确认后，原 ReAct 引擎先检查基准，再按审批执行修改。独立复核和复测通过后，Runner 用临时 Git 索引创建提交，保留验收工作树，推送到 workhub/issue-编号 并创建 GitHub Draft PR 或 GitLab Draft MR。草稿描述公开范围、条件、提交和运行 ID，不上传原始日志。
+启动抽屉对真实草稿预览同时提交 `publishDraft: true` 和 `autoFix: true`。Runner 从本机受信任的交付计划读取文件清单，预览后更改配置会使授权失效。旧客户端省略 autoFix 时仍按步骤审批。授权不包含额外 MCP 操作或新命令。
 
-后续 Run 可明确授权续接该账号同一草稿，必须以已登记提交为父提交并校验远端现状。已被人工修改的草稿描述、目标分支变更、未知远端结果或外部提交均需要人工核对。重启不重放推送。默认本地任务不因配置文件存在而发布。
+启动后先运行基准检查。FlowAgent 根据当前证据选择 Bot，Runner 为每次范围内写入记录 FlowAgent、操作摘要和快照。文件网关拒绝清单外路径和链接。每次修复后先复测，剩余不足三次分派时禁止再写。十三次预算可容纳一次基准和四轮修复、复测与复核。预算耗尽、越权或证据不足时不能交付。通过后先归档验收证据，再推送和创建草稿。回读远端确认成功后生成带草稿链接的独立报告，保留交付前版本。
+
+在启动抽屉中逐条核对验收条件，确保内容和顺序与配置一致，再预览草稿。仅对允许触发 CI 的仓库授权，提前检查流水线是否包含部署、发布包或外部通知。确认后，原 ReAct 引擎先检查基准，再按审批执行修改。独立复核和复测通过后，Runner 用临时 Git 索引创建提交，保留验收工作树，推送到预览中的任务分支并创建 GitHub Draft PR 或 GitLab Draft MR。草稿描述公开范围、条件、提交和运行 ID，不上传原始日志。
+
+后续 Run 可明确授权续接该账号同一草稿，必须以已登记提交为父提交并校验远端现状。已被人工修改的草稿描述、目标分支变更、未知远端结果或外部提交均需要人工核对。重启不重放推送。未授权草稿交付的任务不因配置文件存在而发布。
+
+### Visual acceptance reports
+
+New local runs archive a standalone HTML report when they finish, fail, stop, or receive a manual assessment. Workhub groups evidence by criterion and attempt. The report follows the run revision and checkout freshness under `$WORKHUB_HOME/acceptance/v1/<revision>-<freshness>/reports/<run-id>.html`. Opening a missing report rebuilds it from persisted evidence without running commands or publishing. Manual frontend-acceptance attachments in `reports/<run-id>.html` take display precedence. Only the execution evidence controls acceptance.
+
+A trusted check can capture a sanitized PNG and emit a single line on stdout, for example from a local Playwright check.
+
+```js
+console.log(
+  "WORKHUB_SCREENSHOT=" + (await page.screenshot()).toString("base64"),
+);
+```
+
+Use a dedicated check per visual scenario. Capture before asserting so failures keep their screenshot. Avoid credentials and sensitive page content. The PNG counts toward the command output limit of 2 MiB including Base64 and logs. The first PNG per check is attached. Set `requireScreenshot: true` on a planned check to fail when the screenshot is missing. Checks without images still produce text evidence. Reports stay local and have a 32 MiB limit. Archive failure blocks draft publication.
+
+新分支使用 `<type>/issue-<编号>-<简述>`，例如 `feat/issue-16-sort-example`。类型复用 Workhub commitlint 预设 `@commitlint/config-conventional` 的 `type-enum`。本机 checks.json 可设置 `delivery.type` 和 `delivery.suffix`。自动回归修复使用 fix，其他任务优先读取配置，其次识别公开交付标题或议题标题中的 Conventional Commits 前缀，再按常见中英文关键词推断，无法判断时使用 chore。未指定后缀时从公开交付标题提取英文和数字简述，无合适内容时保留类型和编号。续交同一草稿沿用已记录分支，包括旧版 workhub 分支。已合并或关闭的草稿不会被覆盖，新任务请使用不同后缀。
+
+交付预览冻结一条 Conventional Commits 标题，例如 `docs(table): document scroll events and sorting`。提交信息和 GitHub PR 标题共用该值。GitLab 草稿保留平台标记 `Draft: `，其后的正文与提交信息一致。预览与发布前使用 Workhub 的 commitlint.config.ts 校验，不执行目标仓库的配置。过长的标题会在预览时缩短并保留末尾 CI 跳过标记。续交先核对远端原标题，若被其他人修改则停止。创建或更新后独立回读标题。
+
+新提交的作者和提交者均为该 Run 登录的平台用户名。GitHub.com 使用账号 ID 与用户名对应的 noreply 地址，GitLab 优先使用平台指定的提交邮箱，其次使用公开邮箱。企业 GitHub 使用公开资料邮箱。无可用地址时退回实例域名下的 noreply 地址，平台可能无法关联头像。推送前回读提交身份，身份不符时终止。此规则不会改写历史提交或更改本机 Git 配置。
+
+For a new task on an issue whose earlier draft has merged, set an explicit `delivery.suffix` such as `sort-example` in checks.json. Verify the new branch in preview. An existing draft keeps its original branch even when the title changes. The suffix is limited to 1–32 lowercase letters, digits and hyphens, starting with a letter or digit.
+
+### 浏览器验收与运行指标
+
+在工作区 checks.json 中以仓库完整 HTTPS 地址为键，配置 `{"browser":{"root":"/absolute/prepared"}}`。只使用可信项目和已准备好依赖的本机目录。支持 Vue CLI 和 Vite。启动开发服务器会执行项目代码，临时目录不提供操作系统级沙箱。
+
+议题中的未勾选清单可写成 `- [ ] 点击「提交」后显示「完成」` 或 `- [ ] Click "Submit" then see "Done"`。只有全部待办都匹配时才自动生成检查。复杂操作按完整议题地址配置 criteria 与 browser.scenarios。预览时确认步骤与验收范围。要求截图的检查在修改前先跑基准，复测另存证据。仓库规则不会从议题继承发布授权。
+
+设置页中的耗时和转化率来自当前浏览器，API 启动不补算。证据覆盖率和无进展重复分派按当前账号的已结束运行计算，模拟数据单独查看。
+
+### Bot 全局目录与受信 MCP
+
+在 Bots 中选择 Runtime，展开高级设置。生成、优化和推荐会调用该 CLI 的模型服务，先检查输入中是否包含私密信息。应用只更新草稿，保存才会改变配置。Skill 仅读取 SKILL.md，不自动执行其脚本或导入其他文件。用户目录中的链接须指向同名目录。发现过程不启动 MCP。
+
+除了内置 workhub.node_version，允许绑定的全局服务由工作区 trusted-mcp.json 指定。键为 codex-服务名或 claude-服务名。每项提供 command（与全局配置相同的绝对路径）、sha256（可信可执行文件的完整摘要）和 tools（允许的工具名数组）。当前仅支持不需要参数、自定义环境或工作目录的独立 stdio 可执行文件。不要为未经审查的程序添加信任。Runner 预览和调用均核对程序摘要，服务还须明确声明工具只读。HTTP、带参数的启动器和缺少受信清单的服务仅显示，不可绑定。
 
 ## Qoder Cloud Agents (optional)
 

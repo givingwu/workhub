@@ -29,13 +29,25 @@ export const message = (code: string, t: T) =>
       "本机 CLI 当前登录的账号与记录不符，请先在 CLI 切换账号。",
       "Switch to the saved identity in your local CLI first.",
     ),
+    PLAN_UNSUPPORTED: t(
+      "暂无可分析的 JavaScript 源码，或仓库超出当前自动验收范围。未启动运行。",
+      "Unsupported source layout or size. No run was started.",
+    ),
+    PLAN_INVALID: t(
+      "未能生成可复现问题并覆盖原有行为的回归测试。请补充预期行为后重试。",
+      "Could not reproduce the issue with a passing control. Clarify expected behavior and try again.",
+    ),
+    DRAFT_TITLE: t(
+      "交付标题不符合 commitlint 规则。请检查类型、范围与简述后重新预览。",
+      "Draft title failed commitlint. Check the type, scope and subject, then preview again.",
+    ),
     DRAFT_PLAN: t(
-      "请在本机 checks.json 配置可公开的标题、文件范围、步骤和每项检查，或改为仅本地。",
-      "Set a shareable title, files, steps and checks for all criteria in checks.json, or choose local only.",
+      "请核对本机 checks.json 中的草稿标题、范围和文件。每条验收条件都需与配置顺序一致，并包含步骤和检查。",
+      "Check the draft title, scope and files in checks.json. Match each criterion in order and include steps and checks.",
     ),
     DRAFT_PERMISSION: t(
-      "当前账号不能推送到该仓库，请改为仅本地。",
-      "No push permission. Choose local only.",
+      "当前账号不能推送到该仓库，请检查仓库权限或切换账号。",
+      "Check your push access or switch accounts.",
     ),
     EXISTS: t(
       "已有任务分支或草稿，请先到仓库核对。",

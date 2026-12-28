@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -11,6 +13,14 @@ export class McpConnections {
   }
   async connect(input: McpDef) {
     const spec = McpServer.parse(input);
+    if (
+      spec.executableDigest &&
+      (!spec.command ||
+        createHash("sha256")
+          .update(readFileSync(spec.command))
+          .digest("hex") !== spec.executableDigest)
+    )
+      throw Error("MCP executable changed");
     if (!spec.enabled) throw Error("MCP server is disabled");
     if (
       spec.transport !== "stdio" &&

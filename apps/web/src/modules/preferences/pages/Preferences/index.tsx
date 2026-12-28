@@ -1,6 +1,7 @@
 import { Settings2, History, ChevronRight } from "lucide-react";
 import Appearance from "../../components/Appearance";
 import FlowRuntime from "../../components/FlowRuntime";
+import RunMetrics from "../../components/RunMetrics";
 import BotEditor from "../../components/BotEditor";
 import {
   key,
@@ -72,6 +73,7 @@ export default function Preferences({
         </>
       ) : (
         <>
+          <RunMetrics session={session} t={t} />
           <section className="space-y-3">
             <h2>
               {t("历史记录", "History")} · {states.length}

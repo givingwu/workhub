@@ -1,3 +1,6 @@
+import { Project, type ProjectDef } from "@workhub/contracts/contracts.mts";
+import { digest } from "@workhub/contracts/digest.mts";
+import type { ProcessManager } from "@workhub/tools/process.mts";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   lstatSync,
@@ -7,13 +10,7 @@ import {
   realpathSync,
 } from "node:fs";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { Project, type ProjectDef } from "@workhub/contracts/contracts.mts";
-import {
-  PackageScripts,
-  ProjectScripts,
-} from "@workhub/contracts/project-scripts.mts";
-import { digest } from "@workhub/contracts/digest.mts";
-import type { ProcessManager } from "@workhub/tools/process.mts";
+import { inspectScripts, inspectStack } from "./inspect.ts";
 // Git arguments must reject whitespace and every ASCII control character.
 // oxlint-disable-next-line no-control-regex
 const invalidGitInput = /[\s\x00-\x1f]/;
@@ -61,132 +58,11 @@ export class Repository {
     if (r.error) throw Error("Git operation failed: " + r.stderr.slice(-500));
     return r.stdout;
   }
-  // Read indicators from the pinned tree, never run repository scripts or follow checkout symlinks.
-  async stack(repoRoot: string, base: string) {
-    const manifests = [
-      "package.json",
-      "tsconfig.json",
-      "pom.xml",
-      "go.mod",
-      "Cargo.toml",
-      "pyproject.toml",
-      "requirements.txt",
-      "build.gradle",
-      "build.gradle.kts",
-      "Gemfile",
-      "composer.json",
-    ];
-    const names = new Set(
-      (
-        await this.git("stack", [
-          "-C",
-          repoRoot,
-          "ls-tree",
-          "--name-only",
-          base,
-          "--",
-          ...manifests,
-        ])
-      ).split("\n"),
-    );
-    const indicators = manifests.filter((name) => names.has(name));
-    if (names.has("package.json")) {
-      const size = Number(
-        await this.git("stack", [
-          "-C",
-          repoRoot,
-          "cat-file",
-          "-s",
-          base + ":package.json",
-        ]),
-      );
-      if (size <= 262144) {
-        const raw = await this.git("stack", [
-          "-C",
-          repoRoot,
-          "show",
-          base + ":package.json",
-        ]);
-        try {
-          const pkg = JSON.parse(raw);
-          for (const name of [
-            "vue",
-            "vue-router",
-            "react",
-            "next",
-            "express",
-            "koa",
-            "fastify",
-            "hono",
-            "typescript",
-            "@angular/core",
-            "on-headers",
-            "on-finished",
-          ]) {
-            if (
-              ["dependencies", "devDependencies", "peerDependencies"].some(
-                (group) => Object.hasOwn(pkg?.[group] ?? {}, name),
-              )
-            )
-              indicators.push(name);
-          }
-        } catch {
-          /* Invalid manifests still count as a file indicator. */
-        }
-      }
-    }
-    return indicators;
+  stack(repoRoot: string, base: string) {
+    return inspectStack(this.git.bind(this), repoRoot, base);
   }
   async scripts(value: unknown) {
-    const preview = await this.preview(value);
-    const files = await this.git("scripts", [
-      "-C",
-      preview.repoRoot,
-      "ls-tree",
-      "--name-only",
-      preview.baseCommit,
-      "--",
-      "package.json",
-    ]);
-    if (!files.trim()) return ProjectScripts.parse({ scripts: [] });
-    const manifest = PackageScripts.parse(
-      JSON.parse(
-        await this.git("scripts", [
-          "-C",
-          preview.repoRoot,
-          "show",
-          preview.baseCommit + ":package.json",
-        ]),
-      ),
-    );
-    const declared = manifest.packageManager?.split("@")[0];
-    let manager = ["npm", "pnpm", "yarn", "bun"].includes(declared || "")
-      ? declared!
-      : "npm";
-    if (!declared) {
-      const locks = await this.git("scripts", [
-        "-C",
-        preview.repoRoot,
-        "ls-tree",
-        "--name-only",
-        preview.baseCommit,
-        "--",
-        "pnpm-lock.yaml",
-        "yarn.lock",
-        "bun.lock",
-        "bun.lockb",
-      ]);
-      if (locks.includes("pnpm-lock.yaml")) manager = "pnpm";
-      else if (locks.includes("yarn.lock")) manager = "yarn";
-      else if (locks.includes("bun.lock")) manager = "bun";
-    }
-    return ProjectScripts.parse({
-      scripts: Object.keys(manifest.scripts).map((name) => ({
-        name,
-        command: [manager, "run", name],
-        selected: /(^|[:._-])tests?($|[:._-])/i.test(name),
-      })),
-    });
+    return inspectScripts(this.git.bind(this), await this.preview(value));
   }
   async preview(value: unknown): Promise<Preview> {
     const project = Project.parse(value),

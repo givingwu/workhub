@@ -1,49 +1,47 @@
+import type { RuntimeInfo } from "@workhub/bots/capabilities.ts";
+import { roles, settings } from "@workhub/bots/capabilities.ts";
+import { problem } from "@workhub/bots/roster.ts";
+import {
+  builtins,
+  configuration,
+  digest,
+  draft,
+} from "@workhub/bots/workflow.mts";
+import { openIndex } from "@workhub/database/index.mts";
+import { Storage } from "@workhub/database/store.mts";
+import { InstanceRepository } from "@workhub/providers/git/gitlab-repository.ts";
+import { check } from "@workhub/providers/platform.ts";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { deliver, preflight } from "./delivery.ts";
+import { RunExecutor } from "./engine.mts";
+import { publicState } from "./history.ts";
+import { createPreview } from "./preview.ts";
+import { projectRun } from "./run-projection.ts";
+import type {
+  Account,
+  Configuration,
+  Delivery,
+  Issue,
+  PendingRun,
+  Preview,
+  PreviewOptions,
+  RunAction,
+  StoredRun,
+} from "./run.types.ts";
+import type { LocalRunner } from "./runner.ts";
+import { same } from "./same.ts";
+
+import { flowDetail } from "./run-detail.ts";
+import { ensureReport, visualReport } from "./run-reports.ts";
 type RunSummary = StoredRun &
   Partial<
     Pick<ReturnType<typeof projectRun>, "pending" | "revision" | "step">
   > & { status: string };
-import type { LocalRunner } from "./runner.ts";
-import { projectRun } from "./run-projection.ts";
-import type { RuntimeInfo } from "@workhub/bots/capabilities.ts";
-import type {
-  Preview,
-  PendingRun,
-  StoredRun,
-  Issue,
-  Account,
-  Delivery,
-  Configuration,
-  PreviewOptions,
-  RunAction,
-} from "./run.types.ts";
-import { clean, planFor, reportFor } from "./acceptance.ts";
-import { publicationFor, preflight, deliver } from "./delivery.ts";
-import { problem } from "@workhub/bots/roster.ts";
-import { policy } from "@workhub/contracts/tools.mts";
-import {
-  settings,
-  frozenPlan,
-  historicalPlan,
-  roles,
-} from "@workhub/bots/capabilities.ts";
-import { history, publicState } from "./history.ts";
-import { InstanceRepository } from "@workhub/git/gitlab-repository.ts";
-import { RunExecutor } from "./engine.mts";
-import { Storage } from "@workhub/database/store.mts";
-import { join } from "node:path";
-import { randomUUID } from "node:crypto";
-import {
-  builtins,
-  draft,
-  digest,
-  configuration,
-} from "@workhub/bots/workflow.mts";
-import { check } from "@workhub/providers/platform.ts";
-import { openIndex } from "@workhub/database/index.mts";
+
 type RunnerPort = Pick<LocalRunner, "id" | "inspect" | "preview" | "platform">;
 export const active = (r: { status: string }) =>
   ["running", "approval"].includes(r.status);
-const same = (a: unknown, b: unknown) => digest(a) === digest(b);
 export class FlowService {
   readonly root: string;
   readonly runner: RunnerPort;
@@ -52,6 +50,7 @@ export class FlowService {
   readonly flow;
   previews = new Map<string, PendingRun>();
   locks = new Map<string, ReturnType<FlowService["launch"]>>();
+  archives = new Map<string, Promise<void>>();
   deliveries = new Map<string, Promise<void>>();
   constructor(root: string, runner: RunnerPort) {
     this.root = root;
@@ -72,10 +71,32 @@ export class FlowService {
       }
     }
     this.storage.subscribe((event) => {
-      if (event.type !== "run.completed") return;
+      if (
+        ![
+          "run.completed",
+          "run.failed",
+          "run.cancelled",
+          "approval.rejected",
+          "run.interrupted",
+          "acceptance.recorded",
+        ].includes(event.type)
+      )
+        return;
       const r = this.db.runs().find((run) => run.flowId === event.runId);
-      if (r?.publishDraft) this.scheduleDelivery(r);
+      if (!r) return;
+      if (r.publishDraft && event.type === "run.completed")
+        this.scheduleDelivery(r);
+      else if (r.autoReport)
+        void this.ensureReport(r).catch(() =>
+          console.warn("Report archive unavailable", r.id),
+        );
     });
+  }
+  ensureReport(r: StoredRun) {
+    return ensureReport(this, r);
+  }
+  visualReport(r: StoredRun) {
+    return visualReport(this, r);
   }
   saveDelivery(r: StoredRun, patch: Delivery) {
     check(r.publication, "DRAFT_PLAN");
@@ -94,9 +115,22 @@ export class FlowService {
   scheduleDelivery(r: StoredRun) {
     if (this.get("run:" + r.id)?.delivery || this.deliveries.has(r.id)) return;
     this.saveDelivery(r, { status: "checking" });
-    const job = deliver(this, r, (patch) =>
-      this.saveDelivery(r, patch),
-    ).finally(() => this.deliveries.delete(r.id));
+    const job = (async () => {
+      if (r.autoReport) {
+        try {
+          await this.ensureReport(r);
+        } catch {
+          this.saveDelivery(r, { status: "blocked", reason: "REPORT" });
+          return;
+        }
+      }
+      await deliver(this, r, (patch) => this.saveDelivery(r, patch));
+      const delivered = this.get("run:" + r.id);
+      if (r.autoReport && delivered.delivery?.status === "draft")
+        await this.ensureReport(delivered).catch(() =>
+          console.warn("Draft report unavailable", r.id),
+        );
+    })().finally(() => this.deliveries.delete(r.id));
     this.deliveries.set(r.id, job);
   }
   get(k: string) {
@@ -130,6 +164,14 @@ export class FlowService {
       return undefined;
     }
   }
+  localBrowser(issue: Issue) {
+    try {
+      const plan = configuration(this.root, issue);
+      return Boolean(plan?.browser && !plan.delivery);
+    } catch {
+      return false;
+    }
+  }
   suggestions(issue: Issue) {
     try {
       return configuration(this.root, issue)?.criteria;
@@ -157,31 +199,8 @@ export class FlowService {
     if (!r.flowId) return r;
     return this.flowDetail(r);
   }
-  async flowDetail(r: StoredRun) {
-    const s = await this.flow.view(r.flowId);
-    const timeline = publicState(s);
-    const diff = s.worktree
-      ? await this.flow.repository.diff(s.id, s.worktree).catch(() => null)
-      : "";
-    return {
-      ...projectRun(r, timeline),
-      plan: historicalPlan(r.plan, s.input.workflow, r.runtime),
-      trace: history(timeline, this.storage.events(s.id), (artifact) =>
-        this.storage.readArtifact(artifact).toString("utf8"),
-      ),
-      report: reportFor(r, s),
-      reviewNotes: (s.review?.findings ?? []).map((f) => clean(f.summary)),
-      engineStatus: s.status,
-      diff: diff ?? "",
-      diffUnavailable: diff === null,
-      assessments: s.currentAssessments,
-      outcome: s.currentOutcome,
-      freshness: s.freshness,
-      snapshot:
-        s.input.workflow.executionMode === "react"
-          ? s.acceptanceSnapshot
-          : null,
-    };
+  flowDetail(r: StoredRun) {
+    return flowDetail(this, r);
   }
   async dependencies(
     config: Pick<Preview, "selected" | "additional" | "flowRuntime">,
@@ -205,111 +224,12 @@ export class FlowService {
     }
     return runtimes;
   }
-  async preview(
+  preview(
     account: Account,
     issue: Issue,
-    { criteria, notes, lang, publishDraft = false }: PreviewOptions,
+    options: PreviewOptions & { autoPlan?: boolean },
   ) {
-    check(!issue.closed, "CLOSED");
-    check(
-      Array.isArray(criteria) &&
-        criteria.length > 0 &&
-        criteria.length <= 30 &&
-        criteria.every(
-          (s) => typeof s === "string" && s.trim() && s.length <= 1000,
-        ) &&
-        typeof notes === "string" &&
-        notes.length <= 5000,
-      "CRITERIA",
-    );
-    const config = settings(this, account);
-    const additionalIds = this.poolIds(issue, config);
-    const used = new Set(Object.values(config.selected).map((b) => b?.id));
-    const additional = additionalIds.map((id) => {
-      const bot = config.editor.entries.find((b) => b.id === id);
-      check(bot?.enabled && !used.has(id), "BOT_POOL");
-      used.add(id);
-      return bot;
-    });
-    const runtimes = await this.dependencies({ ...config, additional });
-    const scope = await this.runner.preview(account, issue, config.flowRuntime);
-    check(scope.runtime, "BOT");
-    check(scope.branch && scope.base, "GIT");
-    const p: Preview = {
-      id: randomUUID(),
-      account,
-      issue,
-      criteria,
-      notes,
-      lang: lang === "en" ? "en" : "zh",
-      publishDraft,
-      workflow: "FlowAgent · ReAct",
-      runner: this.runner.id,
-      flowRuntime: config.flowRuntime,
-      bots: config.bots,
-      names: config.names,
-      versions: config.versions,
-      selected: config.selected,
-      additional,
-      catalogRevision: config.editor.revision,
-      runtimes,
-      budget: policy.maxAssignments,
-      ...scope,
-    };
-    for (const [key, v] of this.previews)
-      if (v.expires < Date.now()) this.previews.delete(key);
-    let input = draft(p, this.root);
-    const cfg = configuration(this.root, issue);
-    const policyDigest = digest(cfg ?? null);
-    p.scope = cfg && same(criteria, cfg.criteria) ? cfg.scope : undefined;
-    const acceptancePlan = planFor(this.root, issue, criteria, input.checks);
-    if (publishDraft) {
-      p.publication = publicationFor(issue, cfg, acceptancePlan);
-      const previous = this.db
-        .runs()
-        .find(
-          (old) =>
-            same(old.account, account) &&
-            old.issue.url === issue.url &&
-            old.branch === p.branch &&
-            old.delivery?.status === "draft" &&
-            old.publication?.branch === p.publication?.branch,
-        );
-      if (previous) {
-        check((previous.targetBase ?? previous.base) === p.base, "STALE");
-        p.targetBase = p.base;
-        check(previous.delivery?.commit && previous.delivery.url, "STALE");
-        p.base = previous.delivery.commit;
-        p.publication.previous = previous.delivery.url;
-        p.previousRun = previous.id;
-        input = draft(p, this.root);
-      }
-      await preflight(this, { ...p, publication: p.publication });
-    }
-    const preview = await this.flow.preview(input).catch((error) => {
-      if (/git operation|fetch|clone|repository/i.test(error.message))
-        check(false, "GIT");
-      if (/MCP/i.test(error.message)) check(false, "BOT_MCP");
-      check(false, "WORKFLOW");
-    });
-    check(preview.baseCommit === p.base, "STALE");
-    const record = {
-      ...p,
-      policyDigest,
-      acceptancePlan,
-      plan: frozenPlan(input.workflow, {
-        ...runtimes,
-        [p.flowRuntime]: { version: p.runtime },
-      }),
-      expires: preview.expiresAt,
-      checks: input.checks,
-    };
-    this.previews.set(p.id, {
-      ...record,
-      input,
-      preflightToken: preview.preflightToken,
-    });
-    return record;
+    return createPreview(this, account, issue, options);
   }
   async start(account: Account, id: string, issue: Issue) {
     const prior = this.runs().find(
@@ -387,6 +307,7 @@ export class FlowService {
     );
     const r = {
       ...record,
+      autoReport: true,
       flowId: result.id,
       source: sameIssue[0]?.id,
       started: new Date().toISOString(),
@@ -469,6 +390,7 @@ export class FlowService {
   async close() {
     await this.flow.close();
     await Promise.allSettled(this.deliveries.values());
+    await Promise.allSettled(this.archives.values());
     this.storage.close();
     this.db.close();
   }

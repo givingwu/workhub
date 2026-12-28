@@ -1,29 +1,22 @@
-import type { Account } from "@workhub/runner/run.types.ts";
+import { assist } from "@workhub/bots/assistant.ts";
+import { discover } from "@workhub/bots/discovery.ts";
+import { digest } from "@workhub/bots/workflow.mts";
 import type { Action, Input } from "@workhub/contracts/api.mts";
+import { instances, normalizeHost } from "@workhub/providers/gitlab.ts";
+import { check, parseLink } from "@workhub/providers/platform.ts";
+import { FlowService, active } from "@workhub/runner/flow.ts";
+import { evidenceMetrics } from "@workhub/runner/metrics.ts";
+import type { Account } from "@workhub/runner/run.types.ts";
+import { LocalRunner } from "@workhub/runner/runner.ts";
+import { localTransport, runnerClient } from "@workhub/runner/transport.ts";
+import { Demo, DemoStore } from "./demo.ts";
+import { loadProfile } from "./profile.ts";
+import { accounts, localProjects, openFolder, remember } from "./workspaces.ts";
+
 type RequestArgs =
   | { [K in Action]: [K, Input<K>, AbortSignal?] }[Action]
   | ["events", object, AbortSignal?];
-import {
-  settings,
-  saveSettings,
-  catalog,
-  describe,
-} from "@workhub/bots/capabilities.ts";
 
-import {
-  accounts,
-  remember,
-  openFolder,
-  localProjects,
-  detectTools,
-} from "./workspaces.ts";
-import { FlowService, active } from "@workhub/runner/flow.ts";
-import { digest } from "@workhub/bots/workflow.mts";
-import { check, parseLink } from "@workhub/providers/platform.ts";
-import { instances, normalizeHost } from "@workhub/providers/gitlab.ts";
-import { LocalRunner } from "@workhub/runner/runner.ts";
-import { runnerClient, localTransport } from "@workhub/runner/transport.ts";
-import { Demo, DemoStore } from "./demo.ts";
 export function createDispatch(
   engine: FlowService | DemoStore,
   adapter: LocalRunner,
@@ -32,6 +25,7 @@ export function createDispatch(
   const demo = !live;
   const runner = runnerClient(adapter.id, localTransport(adapter, engine));
   const flow = runner.flow;
+  const planning = new Set<string>();
   const verifying = new Map<
     string,
     ReturnType<ReturnType<typeof runner.platform>["account"]>
@@ -62,13 +56,16 @@ export function createDispatch(
       return { ...data, owner: digest(data.account) };
     return data;
   }
-  async function api(...[action, b]: RequestArgs) {
+  async function api(...[action, b, signal]: RequestArgs) {
     const account = engine.get("account") as Account | null;
     const runs = () => engine.runs().filter((r) => equal(r.account, account));
     function canLeave() {
       check(equal(account, engine.get("account")), "AUTH");
       check(
-        !live?.deliveries.size && !live?.locks.size && !runs().some(active),
+        !planning.size &&
+          !live?.deliveries.size &&
+          !live?.locks.size &&
+          !runs().some(active),
         "ACTIVE",
       );
     }
@@ -148,57 +145,54 @@ export function createDispatch(
     if (action === "events") return { account };
     if (action !== "session")
       check("owner" in b && b.owner === digest(account), "AUTH");
+    if (action === "extensions") {
+      if (demo)
+        return {
+          skills: [],
+          servers: [
+            {
+              id: "workhub",
+              name: "workhub",
+              source: "Workhub",
+              reason: "",
+              description: "Runner",
+              tools: ["node_version"],
+            },
+          ],
+        };
+      return discover(b.runtime);
+    }
+    if (action === "assist") {
+      check(!demo, "BOT_MODEL");
+      const { owner: _owner, ...input } = b;
+      return assist(input, signal);
+    }
     if (
       action === "session" ||
       action === "bots" ||
       action === "capabilities" ||
       action === "flowRuntime"
     ) {
-      const [info, claude, detected] = await Promise.all([
-        demo
-          ? runner.runtime().then((version) => ({ version, reason: null }))
-          : adapter.inspect(),
-        demo
-          ? { version: "Claude · demo", reason: undefined }
-          : adapter.inspect("claude"),
-        demo ? [] : detectTools(),
-      ]);
-      const qoder = demo
-        ? { version: "Qoder Cloud Agents · demo", reason: null }
-        : (action === "flowRuntime"
-              ? b.kind
-              : settings(engine, account).flowRuntime) === "qoder"
-          ? await adapter.inspect("qoder")
-          : { version: "", reason: null };
-      const runtimes = { codex: info, claude, qoder };
-      check(equal(account, engine.get("account")), "AUTH");
-      if (action === "flowRuntime") {
-        check(!runtimes[b.kind].reason, runtimes[b.kind].reason);
-        engine.put("flowRuntime:" + digest(account), b.kind);
-      }
-      const config =
-        action === "bots"
-          ? saveSettings(engine, account, b)
-          : settings(engine, account);
-      return {
+      return loadProfile(
+        engine,
+        adapter,
+        runner,
         account,
         avatarUrl,
         demo,
-        ...config,
-        runtime: runtimes[config.flowRuntime].version,
-        runtimes,
-        detected,
-        accounts: accounts(engine),
-        roster: config.editor.entries.map((b) => describe(b, runtimes)),
-        candidates: catalog(config, info.version, info.reason, runtimes),
-      };
+        action === "bots"
+          ? { kind: action, input: b }
+          : action === "flowRuntime"
+            ? { kind: action, input: b }
+            : undefined,
+      );
     }
     if (local) {
       if (action === "projects")
         return b.page === 1 ? localProjects(engine, account, demo) : [];
       if (action === "states") return [];
       if (action === "list") return { issues: [], more: false };
-      check(false, "ACCESS");
+      check(action === "metrics", "ACCESS");
     }
     if (action === "resolve") return parseLink(account, b.url);
     if (action === "projects" || action === "list") {
@@ -207,6 +201,7 @@ export function createDispatch(
       if (action === "projects") return platform.projects(b.page);
       return platform.list(b.repo, b.page, b.mine ? account.login : undefined);
     }
+    if (action === "metrics") return evidenceMetrics(live, runs());
     if (action === "states")
       return runs().map(({ id, issue, status, started, seen, step }) => ({
         id,
@@ -225,6 +220,7 @@ export function createDispatch(
       return {
         issue,
         suggested: live?.suggestions(issue),
+        localBrowser: live?.localBrowser(issue),
         additionalBotIds: live?.additionalBotIds(issue, account),
         history: demo
           ? history
@@ -232,27 +228,61 @@ export function createDispatch(
               history.map((r) => ("flowId" in r ? flow.detail(r) : r)),
             ),
       };
+    if (action === "autostart") {
+      check(
+        !demo && b.authorizeDraft === true && b.notes.length <= 5000,
+        "ACCESS",
+      );
+      check(
+        !planning.has(issue.url) &&
+          !history.some((r) => active(r) || live?.deliveries.has(r.id)),
+        "ACTIVE",
+      );
+      planning.add(issue.url);
+      try {
+        const preview = await flow.preview(account, issue, {
+          criteria: [issue.title],
+          notes: b.notes,
+          lang: b.lang,
+          publishDraft: true,
+          autoFix: true,
+          autoPlan: true,
+        });
+        check(equal(account, engine.get("account")), "AUTH");
+        return await flow.start(account, preview.id, issue);
+      } finally {
+        planning.delete(issue.url);
+      }
+    }
     if (action === "preview") {
       check(
-        !history.some((r) => active(r) || live?.deliveries.has(r.id)),
+        !planning.has(issue.url) &&
+          !history.some((r) => active(r) || live?.deliveries.has(r.id)),
         "ACTIVE",
       );
       return flow.preview(account, issue, {
         criteria: b.criteria,
         notes: b.notes,
         publishDraft: !demo && b.publishDraft === true,
+        autoFix: !demo && b.publishDraft === true && b.autoFix === true,
         lang: b.lang,
       });
     }
     if (action === "start") {
       const old = history.find((r) => r.id === b.id);
       if (old) return old;
+      check(!planning.has(issue.url), "ACTIVE");
       check(engine.previews.get(b.id)?.issue.url === issue.url, "STALE");
       return flow.start(account, b.id, issue);
     }
     const r = history.find((r) => r.id === b.id);
     check(r, "ACCESS");
-    await flow.action(r, action, "token" in b ? b.token : undefined, b);
+    if (action === "visualReport") {
+      check(live && "flowId" in r, "ACCESS");
+      return { html: await live.visualReport(r) };
+    }
+    const token = "token" in b ? b.token : undefined;
+    await flow.action(r, action, token, b);
     return {};
   }
 

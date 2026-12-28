@@ -1,17 +1,21 @@
+import { verifyDraftPreview } from "./draft-preview.ts";
+import { verifyDeliveryStates } from "./delivery-browser.ts";
+import { chromium } from "@playwright/test";
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+
 declare global {
   interface Window {
     runUpdates: number;
     reportScript?: boolean;
   }
 }
-import { verifyDeliveryStates } from "./delivery-browser.ts";
-import { chromium } from "@playwright/test";
-import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+
 const out = "outputs/acceptance/";
 mkdirSync(out, { recursive: true });
-import { spawn } from "node:child_process";
-import { once } from "node:events";
+
 const port = String(15000 + Math.floor(Math.random() * 10000));
 const server = spawn(process.execPath, ["apps/server/index.mts", "--demo"], {
   env: { ...process.env, PORT: port },
@@ -28,7 +32,11 @@ p.on("request", (req) => {
 });
 p.on("response", (res) => {
   if (res.url().endsWith("/api/events") && res.status() === 200) streams++;
-  if (res.status() >= 400 && !res.url().endsWith("/api/preview"))
+  if (
+    res.status() >= 400 &&
+    !res.url().endsWith("/api/preview") &&
+    !res.url().endsWith("/api/autostart")
+  )
     errors.push(res.url());
 });
 await p.addInitScript(() => {
@@ -73,7 +81,20 @@ try {
   await p.getByText("可用角色 3/3", { exact: false }).waitFor();
   await shot("capabilities");
   await p.locator("dialog summary").filter({ hasText: "FlowAgent" }).click();
-  const notes = p.locator("dialog textarea").first();
+  const notes = p.getByPlaceholder("补充目标、约束或注意事项…");
+  const drawer = p.getByRole("dialog");
+  const criterion = (index: number) =>
+    drawer.getByLabel("验收条件 " + index, { exact: true });
+  const previewButton = drawer.getByRole("button", { name: "预览并确认" });
+  await click("添加条件");
+  assert.ok(await previewButton.isDisabled());
+  await criterion(4).fill("保留自定义条件");
+  await criterion(4).press("Enter");
+  assert.ok(await criterion(5).evaluate((el) => el === document.activeElement));
+  await drawer.getByLabel("删除条件 5").click();
+  await drawer.getByLabel("删除条件 4").click();
+  assert.equal(await criterion(3).inputValue(), "购物车商品与数量保持不变");
+  assert.equal(await drawer.locator("select").count(), 0);
   await notes.fill("保留本次说明");
   await p.route(
     "**/api/preview",
@@ -89,6 +110,11 @@ try {
   await p.getByText("按验收结果动态分派").waitFor();
   await shot("preview");
   assert.equal(previews, 2, "only explicit retry sends another preview");
+
+  await drawer.getByRole("button", { name: "返回", exact: true }).click();
+  assert.equal(await notes.inputValue(), "保留本次说明");
+  assert.equal(await criterion(1).inputValue(), "刷新后保留所选币种");
+  await previewButton.click();
   const updates = await p.evaluate(() => window.runUpdates);
   await click("确认并启动");
   await p.getByText("批准一次").waitFor();
@@ -150,18 +176,16 @@ try {
     .locator("section")
     .filter({ has: p.getByLabel("review instructions") });
   const advanced = review.locator("summary").filter({ hasText: "高级设置" });
-  const evidence = review.getByLabel("引用证据");
+  const searchSkills = review.getByLabel("搜索能力");
   const mcp = review.getByLabel("workhub.node_version");
   const instructions = await p.getByLabel("review instructions").inputValue();
   assert.match(instructions, /引用证据/);
   assert.match(instructions, /回归分析/);
-  assert.ok((await evidence.isHidden()) && (await mcp.isHidden()));
+  assert.ok((await searchSkills.isHidden()) && (await mcp.isHidden()));
   await advanced.press("Enter");
-  assert.ok(
-    !(await evidence.isChecked()) &&
-      !(await review.getByLabel("回归分析").isChecked()),
-  );
-  await evidence.check();
+  await searchSkills.fill("workhub");
+  assert.equal(await review.getByLabel("引用证据").count(), 0);
+  assert.equal(await review.getByLabel("回归分析").count(), 0);
   await mcp.check();
   await advanced.click();
   await p.getByPlaceholder("research Bot", { exact: true }).fill("Reader");
@@ -171,12 +195,18 @@ try {
   await click("保存");
   await p.getByText("已保存，下次运行生效").waitFor();
   await p.reload();
-  const reader = p.locator("section").filter({ hasText: "Reader" }).first();
-  await reader.waitFor();
-  assert.ok((await evidence.isHidden()) && (await mcp.isHidden()));
+  const reader = p
+    .locator("section")
+    .filter({ has: p.getByLabel("research instructions") })
+    .last();
+  const nameField = reader.getByPlaceholder("research Bot", { exact: true });
+  await nameField.waitFor();
+  assert.equal(await nameField.inputValue(), "Reader");
+  assert.ok((await searchSkills.isHidden()) && (await mcp.isHidden()));
   assert.equal(await review.getByText(/MCP ·|Skill ·/).count(), 0);
   await advanced.click();
-  assert.ok((await evidence.isChecked()) && (await mcp.isChecked()));
+  await mcp.waitFor();
+  assert.ok(await mcp.isChecked());
   assert.equal(
     await p.getByLabel("review instructions").inputValue(),
     instructions,
@@ -209,6 +239,7 @@ try {
   await p.getByText("避免支付重试重复扣款").waitFor();
   await shot("queue");
   await verifyDeliveryStates(p, shot);
+  await verifyDraftPreview(p, shot);
   assert.deepEqual(errors, []);
 } finally {
   server.kill();

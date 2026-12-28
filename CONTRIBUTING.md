@@ -20,8 +20,9 @@ Use TypeScript for source, scripts, configuration and tests. Node 24 runs the se
 
 - Keep pages, components, hooks, services and translations with their feature in `apps/web/src/modules`. Follow the router's file conventions in `src/routes`. Move code into shared folders when a second feature needs it.
 - Compose concrete adapters in [bootstrap.ts](apps/server/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/service.ts). Importing the dispatcher must not open a database or start a server.
-- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Keep legacy plan reconstruction independent of live runtime availability.
+- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
 - Place package tests beside the implementation. Vitest discovers `packages/**/*.test.mts` and `tests/**/*.test.mts`. Node runs `tests/*.test.ts`. Use `tests/fixtures` for shared test builders.
+- Implement checkout and Git inspection in [the Git provider](packages/providers/git). Runner code imports these modules via `@workhub/providers/git/`. Keep publication policy and approval checks in Runner.
 
 ## Where to make a change
 

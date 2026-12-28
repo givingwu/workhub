@@ -3,6 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+
 const dir = "outputs/p1/",
   port = String(33000 + Math.floor(Math.random() * 5000)),
   origin = "http://127.0.0.1:" + port;

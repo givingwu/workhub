@@ -7,15 +7,21 @@
     "./*": "./*"
   },
   "dependencies": {
+    "@commitlint/config-conventional": "21.3.0",
+    "@commitlint/lint": "21.3.0",
+    "@commitlint/load": "21.3.0",
     "@workhub/bots": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/database": "workspace:*",
     "@workhub/flowagent": "workspace:*",
-    "@workhub/git": "workspace:*",
     "@workhub/providers": "workspace:*",
     "@workhub/runtimes": "workspace:*",
     "@workhub/tools": "workspace:*",
     "@workhub/verification": "workspace:*",
+    "path-to-regexp": "3.3.0",
+    "quickjs-emscripten": "0.32.0",
+    "vue": "2.7.16",
+    "vue-router": "3.6.5",
     "zod": "^4.6.7"
   }
 }

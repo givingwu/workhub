@@ -1,5 +1,5 @@
 import { qoder } from "@workhub/runtimes/qoder.mts";
-import { gitlabOptions } from "@workhub/git/gitlab-repository.ts";
+import { instanceGitOptions } from "@workhub/providers/git/gitlab-repository.ts";
 import { glabEnv } from "@workhub/providers/gitlab.ts";
 import {
   exec,
@@ -85,7 +85,10 @@ export class LocalRunner {
     check(!reason, reason);
     try {
       const remote = origin(a, i);
-      const config = a.provider === "GitLab" ? gitlabOptions(remote) : [];
+      const config =
+        a.provider === "GitHub" && a.host === "github.com"
+          ? []
+          : instanceGitOptions(remote, a.provider);
       const target = await git(this.root, [
         ...config,
         "ls-remote",

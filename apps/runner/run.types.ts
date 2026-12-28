@@ -17,7 +17,7 @@ export type Account = {
 export type Issue = Output<"issue">["issue"];
 export type PreviewOptions = Pick<
   Input<"preview">,
-  "criteria" | "notes" | "publishDraft"
+  "criteria" | "notes" | "publishDraft" | "autoFix"
 > & { lang?: string };
 export type Configuration = ReturnType<typeof settings>;
 export interface Publication {
@@ -25,6 +25,9 @@ export interface Publication {
   branch: string;
   files: string[];
   previous?: string;
+  suffix?: string;
+  type?: string;
+  branchTitle?: string;
 }
 export interface Delivery {
   status: string;
@@ -33,6 +36,7 @@ export interface Delivery {
   reason?: string;
 }
 export interface Preview extends Omit<Configuration, "editor">, PreviewOptions {
+  generated?: import("./automatic-plan.mts").GeneratedPlan;
   id: string;
   account: Account;
   issue: Issue;
@@ -64,6 +68,7 @@ export interface StoredRun extends Omit<
 > {
   flowId: string;
   started: string;
+  autoReport?: boolean;
   delivery?: Delivery;
   seen?: boolean;
 }

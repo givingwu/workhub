@@ -1,3 +1,4 @@
+import BotAssistant from "../BotAssistant";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Capability } from "@/components/Execution";
@@ -153,26 +154,6 @@ export default function BotEditor({
               )}
               {group.map((b) => {
                 const cap = session.roster?.find((c) => c.id === b.id);
-                const toggle = (
-                  field: "skills" | "mcp",
-                  id: string,
-                  title: string,
-                ) => (
-                  <label className="row">
-                    <input
-                      type="checkbox"
-                      checked={b[field].includes(id)}
-                      onChange={(e) =>
-                        edit(b, {
-                          [field]: e.target.checked
-                            ? [...b[field], id]
-                            : b[field].filter((v) => v !== id),
-                        })
-                      }
-                    />
-                    {title}
-                  </label>
-                );
                 return (
                   <section className="panel" key={b.id}>
                     {cap ? (
@@ -221,36 +202,14 @@ export default function BotEditor({
                         }
                       />
                     </label>
-                    <details className="border-t pt-3 text-[13px]">
-                      <summary className="text-muted hover:text-ink">
-                        {t("高级设置", "Advanced settings")}
-                      </summary>
-                      <div className="mt-4 space-y-4">
-                        <fieldset className="min-w-0">
-                          <legend className="mb-2 font-semibold">Skills</legend>
-                          <div className="row flex-wrap gap-4">
-                            {toggle(
-                              "skills",
-                              "evidence",
-                              t("引用证据", "Cite evidence"),
-                            )}
-                            {toggle(
-                              "skills",
-                              "regression",
-                              t("回归分析", "Regression analysis"),
-                            )}
-                          </div>
-                        </fieldset>
-                        <fieldset className="min-w-0">
-                          <legend className="mb-2 font-semibold">MCP</legend>
-                          {toggle(
-                            "mcp",
-                            "node_version",
-                            "workhub.node_version",
-                          )}
-                        </fieldset>
-                      </div>
-                    </details>
+                    <BotAssistant
+                      bot={b}
+                      key={b.runtime}
+                      owner={session.owner}
+                      edit={(patch) => edit(b, patch)}
+                      api={api}
+                      t={t}
+                    />
                     {b !== builtin && (
                       <div className="row border-t pt-3">
                         <label className="row">

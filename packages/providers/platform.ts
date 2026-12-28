@@ -1,3 +1,4 @@
+import type { Output } from "@workhub/contracts/api.mts";
 import { glabEnv, normalizeHost, validateInstance } from "./gitlab.ts";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -20,7 +21,10 @@ interface RemoteIssue {
   body?: string;
   description?: string;
   state?: string;
-  assignees?: Array<{ login?: string; username: string }>;
+  assignees?: Array<{ login?: string; username?: string; avatar_url?: string }>;
+  labels?: Array<string | { name: string; color?: string }>;
+  comments?: number;
+  user_notes_count?: number;
 }
 
 export const exec = async (
@@ -101,18 +105,33 @@ export class Platform {
     this.host = normalizeHost(host ?? (this.gh ? "github.com" : "gitlab.com"));
     check(/^[a-z0-9.-]+$/.test(this.host));
   }
-  async api(path: string) {
+  async api(
+    path: string,
+    mutation?: { method: string; fields: Record<string, string | boolean> },
+  ) {
+    const args = ["api", "--hostname", this.host, path];
+    if (mutation) {
+      args.push("-X", mutation.method);
+      for (const [k, v] of Object.entries(mutation.fields))
+        args.push(typeof v === "boolean" ? "-F" : "-f", k + "=" + v);
+    }
     try {
       return JSON.parse(
-        await exec(
-          this.gh ? "gh" : "glab",
-          ["api", "--hostname", this.host, path],
-          { env: glabEnv() },
-        ),
+        await exec(this.gh ? "gh" : "glab", args, { env: glabEnv() }),
       );
     } catch {
-      throw new PublicError(path === "user" ? "AUTH" : "ACCESS");
+      throw new PublicError(
+        mutation ? "REMOTE" : path === "user" ? "AUTH" : "ACCESS",
+      );
     }
+  }
+  private avatar(raw?: string) {
+    const base = "https://" + this.host;
+    if (!raw || !URL.canParse(raw, base)) return null;
+    const url = new URL(raw, base);
+    return url.protocol === "https:" && !url.username && !url.password
+      ? url.href
+      : null;
   }
   async account(includeAvatar = false) {
     if (!this.gh) await validateInstance(this.host);
@@ -124,15 +143,7 @@ export class Platform {
     } = await this.api("user");
     const login = u.login || u.username;
     check(u.id && login, "AUTH");
-    let avatarUrl = null;
-    if (includeAvatar && u.avatar_url) {
-      const base = "https://" + this.host;
-      if (URL.canParse(u.avatar_url, base)) {
-        const url = new URL(u.avatar_url, base);
-        if (url.protocol === "https:" && !url.username && !url.password)
-          avatarUrl = url.href;
-      }
-    }
+    const avatarUrl = includeAvatar ? this.avatar(u.avatar_url) : null;
     return {
       ...(includeAvatar ? { avatarUrl } : {}),
       provider: this.provider,
@@ -213,7 +224,7 @@ export class Platform {
       title: r.title,
       body: r.body || r.description || "",
       closed: r.state === "closed",
-      users: (r.assignees || []).map((a) => a.login || a.username),
+      users: (r.assignees || []).flatMap((a) => a.login || a.username || []),
     };
   }
   async one(repo: string, n: number) {
@@ -225,7 +236,11 @@ export class Platform {
     check(result.number === n, "LINK");
     return result;
   }
-  async list(repo: string, page: number, mine?: string) {
+  async list(
+    repo: string,
+    page: number,
+    mine?: string,
+  ): Promise<Output<"list">> {
     const filter = mine
       ? this.gh
         ? "&assignee=" + encodeURIComponent(mine)
@@ -236,12 +251,34 @@ export class Platform {
         "/issues?state=all&per_page=30&page=" +
         page +
         filter +
-        (this.gh ? "&sort=updated" : "&order_by=updated_at"),
+        (this.gh
+          ? "&sort=updated"
+          : "&order_by=updated_at&with_labels_details=true"),
     );
     return {
       issues: rows
         .filter((i) => !i.pull_request)
-        .map((i) => this.issue(repo, i)),
+        .map((i) => ({
+          ...this.issue(repo, i),
+          avatars: Object.fromEntries(
+            (i.assignees ?? []).flatMap((a) => {
+              const login = a.login || a.username;
+              const url = this.avatar(a.avatar_url);
+              return login && url ? [[login, url]] : [];
+            }),
+          ),
+          labels: (i.labels ?? []).map((label) => {
+            if (typeof label === "string") return { name: label };
+            const color = label.color?.replace(/^#/, "");
+            return {
+              name: label.name,
+              ...(color && /^[a-f0-9]{6}$/i.test(color)
+                ? { color: "#" + color }
+                : {}),
+            };
+          }),
+          comments: this.gh ? i.comments : i.user_notes_count,
+        })),
       more: rows.length === 30,
     };
   }

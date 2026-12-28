@@ -1,42 +1,34 @@
-import { useIssueBatches, type Batch } from "../../hooks/issue-batches.hook";
 import { Skeleton } from "@/components/Skeleton";
-import { useEffect, useState, useDeferredValue } from "react";
+import type { Go } from "@/contexts/Workspace.context";
+import { message } from "@/locales/workspace";
 import {
-  Columns3,
-  List,
-  Search,
-  ListFilter,
-  SquareCheck,
-  Square,
-  ExternalLink,
-  BookMarked,
-  UserRound,
-  ArrowUpRight,
-  ChevronDown,
-  CircleAlert,
-  Circle,
-  CircleDashed,
-  CircleCheck,
-  LoaderCircle,
-  RefreshCw,
-  Clock3,
-  Activity,
-  CircleX,
-} from "lucide-react";
-import { status, message } from "@/locales/workspace";
-import {
-  type T,
-  type Issue,
-  type State,
+  key,
+  lane,
   type Account,
   type Api,
-  lane,
-  short,
-  key,
+  type Issue,
+  type State,
+  type T,
 } from "@/models/Workspace.model";
-import type { Go } from "@/contexts/Workspace.context";
-import { Link } from "@tanstack/react-router";
+import {
+  ChevronDown,
+  Circle,
+  CircleAlert,
+  CircleCheck,
+  Columns3,
+  ExternalLink,
+  List,
+  ListFilter,
+  LoaderCircle,
+  RefreshCw,
+  Search,
+  Square,
+  SquareCheck,
+} from "lucide-react";
+import { useDeferredValue, useEffect, useState } from "react";
+import { useIssueBatches, type Batch } from "../../hooks/issue-batches.hook";
 
+import IssueCard from "../../components/IssueCard";
 type Snapshot = {
   scope: string;
   term: string;
@@ -146,100 +138,18 @@ function ScopedBoard({
   const waiting = pending || (loading && !repo && !queue);
   const failedAll =
     failed.length > 0 && failed.length === sources.length && !issues.length;
+  function rememberBoard() {
+    remember({ scope, term, filter, batches, scroll: window.scrollY });
+    window.scrollTo(0, 0);
+  }
   function card(issue: Issue) {
-    const runState = statesByIssue.get(key(issue)),
-      laneIndex = lane(issue, runState);
-    const link = (action: boolean) => ({
-      to: "/issues/$number" as const,
-      params: { number: String(issue.number) },
-      search: {
-        ...Object.fromEntries(q),
-        issue: undefined,
-        from: repo || "*",
-        repo: issue.repo,
-        view: queue ? "attention" : undefined,
-        run: action && laneIndex !== 2 ? runState?.id : undefined,
-        start: action && laneIndex === 2 ? "1" : undefined,
-        tab: action && runState && laneIndex !== 2 ? "runs" : undefined,
-      },
-      onClick: (event: React.MouseEvent) => {
-        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-          return;
-        remember({
-          scope,
-          term,
-          filter,
-          batches,
-          scroll: window.scrollY,
-        });
-        window.scrollTo(0, 0);
-      },
-    });
-    const action = [
-      runState?.status === "approval"
-        ? t("处理审批", "Review")
-        : runState?.status === "review"
-          ? t("查看证据", "Evidence")
-          : t("查看原因", "Inspect"),
-      t("查看运行", "View run"),
-      runState ? t("再次运行", "Run again") : t("启动运行", "Start run"),
-      runState ? t("查看结果", "Results") : t("查看议题", "View issue"),
-    ][laneIndex];
-    const hasFailed = ["failed", "interrupted", "rejected"].includes(
-      runState?.status || "",
-    );
-    const Icon = hasFailed
-      ? CircleX
-      : !runState
-        ? CircleDashed
-        : laneIndex === 0
-          ? Clock3
-          : Activity;
     return (
-      <article
+      <IssueCard
         key={key(issue)}
-        className={
-          "bg-paper rounded-[10px] border shadow-xs px-3 py-3 hover:border-muted/50 relative grid items-center gap-2.5 " +
-          (list ? "lg:grid-cols-[1fr_2fr_1fr_1fr]" : "min-h-[138px]")
-        }
-      >
-        <div className="row hint !gap-1" title={issue.repo}>
-          <BookMarked className="size-3.5" />
-          <span className="truncate">{short(issue.repo)}</span> #{issue.number}
-        </div>
-        <Link
-          {...link(false)}
-          className="text-left font-semibold text-[14px] before:absolute before:inset-0"
-        >
-          {issue.title}
-        </Link>
-        <span
-          className={
-            "row !gap-1 text-xs justify-self-start rounded-md px-2 py-1 " +
-            (hasFailed
-              ? "text-bad bg-bad/5"
-              : laneIndex === 0
-                ? "text-warn bg-warn/5"
-                : "bg-tone " + (runState ? colors[laneIndex] : "text-muted"))
-          }
-        >
-          <Icon className="size-3.5" />
-          {status(runState, t)}
-        </span>
-        <div className="row justify-between text-xs min-w-0">
-          <span className="row !gap-1 text-muted min-w-0">
-            <UserRound className="size-3.5" />
-            <span className="truncate">{issue.users.join(", ") || "—"}</span>
-          </span>
-          <Link
-            {...link(true)}
-            className="row !gap-1 relative shrink-0 font-medium"
-          >
-            {action}
-            <ArrowUpRight className="size-3.5" />
-          </Link>
-        </div>
-      </article>
+        {...{ issue, t, q, repo, queue, list }}
+        runState={statesByIssue.get(key(issue))}
+        onNavigate={rememberBoard}
+      />
     );
   }
   const gh = account.provider === "GitHub";

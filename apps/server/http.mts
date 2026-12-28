@@ -16,10 +16,14 @@ type Endpoints = {
   [K in Action]: { input: Parser<Input<K>>; output: Parser<Output<K>> };
 };
 const endpoints: Endpoints = contracts;
-type Dispatch = (action: Action | "events", input: object) => Promise<unknown>;
+type Dispatch = (
+  action: Action | "events",
+  input: object,
+  signal?: AbortSignal,
+) => Promise<unknown>;
 
 const policy =
-  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
 export function createApp(
   port: number,
@@ -137,12 +141,21 @@ export function createApp(
         }
       }),
       async (c) => {
-        const data = await handle(action, c.req.valid("json"));
+        const data =
+          action === "assist"
+            ? await handle(action, c.req.valid("json"), c.req.raw.signal)
+            : await handle(action, c.req.valid("json"));
         if (["disconnect", "switchAccount"].includes(action)) close();
         if (
-          ["start", "seen", "approve", "reject", "stop", "accept"].includes(
-            action,
-          )
+          [
+            "autostart",
+            "start",
+            "seen",
+            "approve",
+            "reject",
+            "stop",
+            "accept",
+          ].includes(action)
         )
           notify(action);
         const result: Output<K> = contract.output.parse(data);
@@ -159,9 +172,12 @@ export function createApp(
     .post("/api/disconnect", ...endpoint("disconnect"))
     .post("/api/projects", ...endpoint("projects"))
     .post("/api/list", ...endpoint("list"))
+    .post("/api/metrics", ...endpoint("metrics"))
     .post("/api/states", ...endpoint("states"))
     .post("/api/issue", ...endpoint("issue"))
+    .post("/api/autostart", ...endpoint("autostart"))
     .post("/api/preview", ...endpoint("preview"))
+    .post("/api/visualReport", ...endpoint("visualReport"))
     .post("/api/start", ...endpoint("start"))
     .post("/api/approve", ...endpoint("approve"))
     .post("/api/reject", ...endpoint("reject"))
@@ -169,6 +185,8 @@ export function createApp(
     .post("/api/seen", ...endpoint("seen"))
     .post("/api/accept", ...endpoint("accept"))
     .post("/api/resolve", ...endpoint("resolve"))
+    .post("/api/assist", ...endpoint("assist"))
+    .post("/api/extensions", ...endpoint("extensions"))
     .post("/api/bots", ...endpoint("bots"))
     .post("/api/capabilities", ...endpoint("capabilities"));
   app.post("/api/:unknown", (c) => c.json({ error: "INVALID" }, 400));

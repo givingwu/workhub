@@ -1,12 +1,13 @@
 import type { RunExecutor } from "./engine.mts";
+import { safe } from "./history.ts";
+import { check } from "@workhub/contracts/errors.ts";
+import { digest, configuration } from "@workhub/bots/workflow.mts";
+
 export type RunView = Awaited<ReturnType<RunExecutor["view"]>>;
 export interface ReportInput {
   criteria: string[];
   acceptancePlan?: ReturnType<typeof planFor>;
 }
-import { safe } from "./history.ts";
-import { check } from "@workhub/contracts/errors.ts";
-import { digest, configuration } from "@workhub/bots/workflow.mts";
 
 export const clean = (value: unknown) =>
   safe(value, 2500)
@@ -112,6 +113,9 @@ export function reportFor(r: ReportInput, s: RunView) {
 export function requireVerified(
   r: ReportInput & {
     base: string;
+    autoFix?: boolean;
+    publishDraft?: boolean;
+    publication?: { files: string[] };
   },
   s: RunView,
 ) {
@@ -127,6 +131,16 @@ export function requireVerified(
       s.baseCommit === r.base,
     "EVIDENCE",
   );
+  if (r.autoFix || s.input?.workflow?.writeFiles) {
+    check(
+      r.autoFix === true &&
+        r.publishDraft &&
+        r.publication?.files?.length &&
+        digest(r.publication.files) ===
+          digest(s.input.workflow.writeFiles ?? []),
+      "APPROVAL",
+    );
+  }
   const writes = s.attempts.filter(
     (a) => a.definition?.capabilityProfile === "workspace-write",
   );

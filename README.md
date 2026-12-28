@@ -28,13 +28,17 @@ The demo uses simulated runs and reports. Restart the server to reset it.
 
 Choose **Open local folder** to browse independent Git repositories on the Runner machine using the system picker (Zenity on Linux). Workhub saves the directory path locally and scans subfolders, skipping hidden directories, symlinks, node_modules, linked worktrees and submodules. The demo uses sample folders. Remote issues and runs require a platform account.
 
-Select a recent workspace on the welcome screen, or click the account at the bottom of the sidebar to switch accounts or folders. The gear opens **Settings**. Choose **Activity** for run history. Workhub verifies the local CLI identity without storing credentials. For multiple accounts on one host, select the matching identity in the CLI first. Settings also offers system theme sync and an account-specific FlowAgent runtime (Codex or Claude Code). Other detected CLIs are listed for information only.
+Select a recent workspace on the welcome screen, or click the account at the bottom of the sidebar to switch accounts or folders. The gear opens **Settings**. Choose **Activity** for metrics and run history. Workhub verifies the local CLI identity without storing credentials. For multiple accounts on one host, select the matching identity in the CLI first. Settings also offers system theme sync and an account-specific FlowAgent runtime (Codex or Claude Code). Other detected CLIs are listed for information only.
 
 Read the [security notes](SECURITY.md) first. From the built checkout, run `pnpm start` and open [Workhub](http://127.0.0.1:4317). Sign in locally with `gh` or `glab`, make sure Git can read the repository over HTTPS and sign in to the CLIs used by FlowAgent and the selected Bots. You can choose a self-managed GitLab host on the connection screen.
 
-Confirming a real run allows the configured model to process task and repository context. Local checks can execute repository code. A write approval covers one step in a separate checkout. Runs default to local only. The Acceptance tab exports a standalone HTML report. To publish after verification, configure [trusted checks and delivery scope](docs/runner.md#delivery), select Draft and review the branch and public checklist before starting. This can trigger CI. Workhub does not merge or close issues.
+On supported JavaScript projects, choose **Authorize and run**. FlowAgent sends the issue and source snapshot to the configured model, selects up to six existing source files, and generates isolated regression tests. It must reproduce the bug and pass a compatibility check before attempting a fix. Each revision needs fresh checks and independent review. For other projects, [configure trusted checks and scope](docs/runner.md#delivery). Those commands can execute repository code.
+
+After acceptance, Workhub pushes the branch and opens or updates a draft with a public checklist. This may trigger CI. Download the standalone HTML report from Acceptance. Workhub never merges or closes the issue.
 
 Workhub listens on loopback for one user. The default data directory is `~/.workhub`. Set `WORKHUB_HOME` to change it or `PORT` to change the port. Use one instance per directory. Disconnecting an account leaves its run history and checkouts on disk.
+
+New runs automatically archive acceptance reports, including screenshots emitted by [trusted checks](docs/runner.md#visual-acceptance-reports). To view a self-contained frontend-acceptance HTML export, save it as `reports/<Run ID>.html` under the data directory (up to 32 MiB). Refresh the issue’s Acceptance tab to compare screenshots, filter scenarios and inspect retest history. Execution evidence remains available for download. Local attachments do not affect acceptance or draft publication.
 
 ## Explore the code
 

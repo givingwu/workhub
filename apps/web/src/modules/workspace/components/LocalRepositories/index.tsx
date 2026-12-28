@@ -1,8 +1,8 @@
 import type { T } from "@/models/Workspace.model";
-import type { Result } from "@/services/WorkhubApi.service";
 import { GitBranch, RefreshCw } from "lucide-react";
+import type { Project } from "../../models/Project.model";
 import ProjectIcon from "../ProjectIcon";
-export type Project = Exclude<Result<"projects">[number], string>;
+
 export default function LocalRepositories({
   items,
   projectLabel,

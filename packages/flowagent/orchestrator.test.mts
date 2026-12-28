@@ -152,3 +152,36 @@ it("requires a baseline before dispatching an implementation for a draft", () =>
       .target?.type,
   ).toBe("ai.implementation");
 });
+
+it("reserves a retest and independent review after a scoped fix", () => {
+  const s = fixture();
+  s.input.workflow.writeFiles = ["app.txt"];
+  s.input.workflow.maxAssignments = 13;
+  s.cursor = 7;
+  s.checkSnapshot = "checked";
+  const fix = choice("dispatch:bot-002");
+  const target = dispatchRequest(s, "fail", []).parse(fix).target;
+  expect(target?.type).toBe("ai.implementation");
+  s.attempts.push({ definition: target } as RunState["attempts"][number]);
+  s.cursor++;
+  const after = dispatchRequest(s, "fail", []);
+  expect(() => after.parse(fix)).toThrow();
+  expect(after.parse(choice("check:verifier")).target?.type).toBe(
+    "command.check",
+  );
+  s.attempts.pop();
+  s.cursor = 12;
+  expect(() =>
+    dispatchRequest(s, "review", []).parse(choice("check:verifier")),
+  ).toThrow();
+  expect(
+    dispatchRequest(s, "review", []).parse(choice("dispatch:bot-003")).target
+      ?.type,
+  ).toBe("ai.verification");
+  s.cursor = 11;
+  expect(() => dispatchRequest(s, "fail", []).parse(fix)).toThrow();
+  expect(
+    dispatchRequest(s, "review", []).parse(choice("dispatch:bot-003")).target
+      ?.type,
+  ).toBe("ai.verification");
+});

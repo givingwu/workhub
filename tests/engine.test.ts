@@ -15,6 +15,9 @@ import { FlowService } from "../apps/runner/flow.ts";
 import { parseLink, exec } from "../packages/providers/platform.ts";
 import { digest as sourceDigest } from "../packages/contracts/digest.mts";
 import { Demo } from "../apps/server/demo.ts";
+import { runnerClient, localTransport } from "../apps/runner/transport.ts";
+import { digest } from "../packages/bots/workflow.mts";
+
 const a = { provider: "GitLab", host: "gitlab.com" };
 test("nested groups, repo and list scope, reject cross-host URLs and PRs", () => {
   assert.deepEqual(parseLink(a, "https://gitlab.com/g/s/p/-/issues/248"), {
@@ -36,8 +39,7 @@ test("nested groups, repo and list scope, reject cross-host URLs and PRs", () =>
   ])
     assert.throws(() => parseLink(github, url));
 });
-import { runnerClient, localTransport } from "../apps/runner/transport.ts";
-import { digest } from "../packages/bots/workflow.mts";
+
 test("runner transport rejects other assignments, versions and unknown methods", async () => {
   const adapter = new Demo(),
     send = localTransport(adapter, {});
@@ -61,12 +63,14 @@ async function fixture(
   t: import("node:test").TestContext,
   retry = false,
   liveResearch = false,
+  autonomous = false,
 ) {
   const root = await mkdtemp(join(tmpdir(), "wh-agent-"));
   const runner = new Demo(),
     platform = runner.platform("GitHub"),
     account = await platform.account(),
     issue = platform.issues[6];
+  if (autonomous) account.id = "248"; // Simulate a numeric GitHub account ID for commit attribution.
   const repo = join(root, "repo");
   const git = (...args: string[]) =>
     exec("git", ["-c", "core.hooksPath=/dev/null", ...args], { cwd: repo });
@@ -131,11 +135,13 @@ async function fixture(
       let text;
       if (input.agent.id === "main-agent") {
         const next = (
-          liveResearch
-            ? ["research", "fix"]
-            : retry
-              ? ["fix", "verify", "fix", "verify", "review", null]
-              : ["fix", "verify", "review", null]
+          autonomous
+            ? ["verify", "fix", "verify", "fix", "verify", "review", null]
+            : liveResearch
+              ? ["research", "fix"]
+              : retry
+                ? ["fix", "verify", "fix", "verify", "review", null]
+                : ["fix", "verify", "review", null]
         )[calls++];
         text = JSON.stringify({
           action: next
@@ -227,6 +233,9 @@ test("Autonomous FlowAgent pauses, survives restart, binds custom Bot and verifi
   );
   await f.service.action(current, "approve", current.pending!.digest, current);
   const end = await f.wait();
+  await assert.rejects(
+    f.service.action(current, "approve", current.pending!.digest, current),
+  );
   assert.equal(end.status, "review");
   const detail = await f.service.flowDetail(end);
   contracts.issue.output.parse({
@@ -750,6 +759,201 @@ test("FlowAgent freezes the coordinator runtime independently of Bots and invali
   await f.start(p);
   assert.equal((await f.wait()).status, "approval");
   assert.deepEqual(observed, ["claude"]);
+});
+
+test("scoped gateway refuses unlisted files, aliases and symlinks before mutation", async (t) => {
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { StdioClientTransport } =
+    await import("@modelcontextprotocol/sdk/client/stdio.js");
+  const { symlink } = await import("node:fs/promises");
+  const root = await mkdtemp(join(tmpdir(), "wh-scope-"));
+  const file = join(root, "config.json");
+  await writeFile(join(root, "private.txt"), "original");
+  await symlink("private.txt", join(root, "linked.txt"));
+  await writeFile(
+    file,
+    JSON.stringify({
+      root,
+      write: true,
+      writeFiles: ["ok.txt", "linked.txt"],
+      commands: [],
+      bindings: [],
+      mcpServers: [],
+      trace: join(root, "trace"),
+    }),
+  );
+  const client = new Client({ name: "Workhub", version: "1" });
+  t.after(async () => {
+    await client.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  await client.connect(
+    new StdioClientTransport({ ...nodeCommands.gateway(file), cwd: root }),
+  );
+  const write = (path: string) =>
+    client.callTool({
+      name: "write_file",
+      arguments: { path, content: "updated" },
+    });
+  for (const path of ["private.txt", "linked.txt", "dir/../ok.txt"])
+    assert.equal((await write(path)).isError, true);
+  await write("ok.txt");
+  assert.equal(await readFile(join(root, "ok.txt"), "utf8"), "updated");
+  assert.equal(await readFile(join(root, "private.txt"), "utf8"), "original");
+});
+
+test("one scoped start runs baseline, retry, review, archive, push and draft readback", async (t) => {
+  const f = await fixture(t, true, false, true);
+  const { root, service, issue, account } = f;
+  const policyFile = join(root, "checks.json");
+  const plans = JSON.parse(await readFile(policyFile, "utf8"));
+  const plan = plans[issue.url];
+  Object.assign(plan, {
+    steps: [["Read app.txt"]],
+    scope: "Update app.txt",
+    delivery: { title: "Update text", files: ["app.txt"] },
+  });
+  await writeFile(policyFile, JSON.stringify(plans));
+  const remote = join(root, "remote.git");
+  await exec("git", ["clone", "--bare", join(root, "repo"), remote]);
+  // Only the Git transport and provider are local substitutes. All git objects and refs are real.
+  const url = "https://github.com/" + issue.repo + ".git";
+  const git = (await exec("which", ["git"])).trim();
+  const bin = join(root, "bin");
+  await mkdir(bin);
+  await writeFile(
+    join(bin, "git"),
+    `#!/bin/bash
+export GIT_ALLOW_PROTOCOL=file
+args=("$@")
+case " $* " in
+ *" remote get-url --push origin "*|*" ls-remote --get-url ${url} "*) echo "${url}"; exit 0;;
+esac
+for i in "\${!args[@]}"; do
+ if [[ "\${args[$i]}" == "${url}" ]];then args[$i]="${remote}";fi
+done
+exec "${git}" "\${args[@]}"
+`,
+    { mode: 0o700 },
+  );
+  const path = process.env.PATH;
+  process.env.PATH = bin + ":" + path;
+  t.after(() => {
+    process.env.PATH = path;
+  });
+  const platform = f.runner.platform("GitHub");
+  let draft: import("../packages/providers/drafts.ts").RemoteDraft | undefined,
+    posts = 0,
+    reads = 0;
+  f.runner.platform = () => ({
+    ...platform,
+    account: async () => account,
+    path: () => "/repo",
+    async api(
+      endpoint: string,
+      mutation?: {
+        fields: {
+          title: string;
+          head: string;
+          draft: boolean;
+          base: string;
+          body: string;
+        };
+      },
+    ) {
+      if (endpoint === "/repo") return { permissions: { push: true } };
+      if (endpoint.includes("?")) return [];
+      if (mutation) {
+        posts++;
+        const { fields } = mutation;
+        const sha = (
+          await exec(git, ["-C", remote, "rev-parse", fields.head])
+        ).trim();
+        draft = {
+          title: fields.title,
+          number: 42,
+          html_url: "https://github.com/" + issue.repo + "/pull/42",
+          draft: fields.draft,
+          state: "open",
+          head: { sha, ref: fields.head, repo: { full_name: issue.repo } },
+          base: { ref: fields.base },
+          user: { login: account.login },
+          body: fields.body,
+        };
+      } else reads++;
+      return draft;
+    },
+  });
+  const p = await service.preview(account, issue, {
+    criteria: plan.criteria,
+    notes: "",
+    publishDraft: true,
+    autoFix: true,
+  });
+  assert.ok(p.autoFix);
+  assert.equal(p.budget, 13);
+  await f.start(p);
+  const end = await f.wait();
+  assert.equal((await service.flowDetail(end)).outcome, "pass");
+  await service.deliveries.get(p.id);
+  const result = await service.flowDetail(service.runs()[0]);
+  assert.equal(
+    result.delivery?.status,
+    "draft",
+    JSON.stringify(result.delivery),
+  );
+  assert.equal(result.approvals.length, 2);
+  assert.ok(result.approvals.every((a) => a.comment.includes("FlowAgent")));
+  assert.equal(posts, 1);
+  assert.equal(reads, 1);
+  assert.ok(draft?.head && draft.html_url);
+  assert.equal(result.delivery.commit, draft.head.sha);
+  assert.equal(draft.title, "chore: update text");
+  assert.equal(
+    (
+      await exec(git, [
+        "-C",
+        remote,
+        "show",
+        "-s",
+        "--format=%B",
+        draft.head.sha!,
+      ])
+    ).trim(),
+    draft.title,
+  );
+  assert.equal(
+    (
+      await exec(git, [
+        "-C",
+        remote,
+        "show",
+        "-s",
+        "--format=%an %cn %ae %ce",
+        draft.head.sha!,
+      ])
+    ).trim(),
+    "demo demo 248+demo@users.noreply.github.com 248+demo@users.noreply.github.com",
+  );
+  assert.equal(draft.head.ref, "chore/issue-248-update-text");
+  const { requireVerified } = await import("../apps/runner/acceptance.ts");
+  const state = await service.flow.view(result.flowId);
+  assert.throws(
+    () =>
+      requireVerified(
+        {
+          ...result,
+          publication: { ...result.publication, files: ["other.txt"] },
+        },
+        state,
+      ),
+    /APPROVAL/,
+  );
+  assert.throws(
+    () => requireVerified({ ...result, autoFix: false }, state),
+    /APPROVAL/,
+  );
+  assert.ok((await service.visualReport(result)).includes(draft.html_url));
 });
 
 test("cloud dispatch pins the preview target and keeps Bot execution local", async (t) => {

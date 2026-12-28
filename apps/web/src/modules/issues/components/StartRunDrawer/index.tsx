@@ -1,127 +1,59 @@
-import DeliveryPreview from "../DeliveryPreview";
 import { Skeleton } from "@/components/Skeleton";
-import { Button } from "@workhub/ui/button.tsx";
-import { Capability } from "@/components/Execution";
-import { useEffect, useRef, useState } from "react";
-import { X, Route } from "lucide-react";
 import { message } from "@/locales/workspace";
-import {
-  type T,
-  type Issue,
-  type Run,
-  type Preview,
-  type Api,
-  key,
-} from "@/models/Workspace.model";
-import { useQuery } from "@tanstack/react-query";
-import { capabilityOptions } from "@/services/Workspace.service";
+import { key } from "@/models/Workspace.model";
+import { runMetrics } from "@/services/RunMetrics.service";
+import { Button } from "@workhub/ui/button.tsx";
+import { X } from "lucide-react";
+import { useEffect, useRef } from "react";
+import AcceptanceCriteria from "../AcceptanceCriteria";
+import DeliveryPreview from "../DeliveryPreview";
 import IssueBody from "../IssueBody";
 import RunSnapshot from "../RunSnapshot";
+import WorkflowSummary from "../WorkflowSummary";
 
-export default function StartRunDrawer({
-  additionalBotIds = [],
-  owner,
-  configured,
-  issue,
-  t,
-  api,
-  close,
-  created,
-  demo,
-}: {
-  owner: string;
-  additionalBotIds?: string[];
-  configured?: string[];
-  issue: Issue;
-  t: T;
-  api: Api;
-  close: () => void;
-  created: (r: Run) => void;
-  demo: boolean;
-}) {
+import { type StartRunProps, useStartRun } from "./startRun.hook";
+export default function StartRunDrawer(props: StartRunProps) {
+  const {
+    automatic,
+    criteria,
+    setCriteria,
+    notes,
+    setNotes,
+    preview,
+    setPreview,
+    busy,
+    error,
+    unknown,
+    invalid,
+    submit,
+  } = useStartRun(props);
+  const {
+    legacyRetry = false,
+    localOnly = false,
+    additionalBotIds = [],
+    owner,
+    issue,
+    t,
+    close,
+    demo,
+  } = props;
+  const counted = useRef(false);
   const ref = useRef<HTMLDialogElement>(null);
-  const suggested =
-    configured ??
-    issue.body
-      .split("\n")
-      .filter((s) => /^\s*[-*] \[ \] /.test(s))
-      .map((s) => s.replace(/^\s*[-*] \[ \] /, ""))
-      .slice(0, 30);
-  const [criteria, setCriteria] = useState(
-      (suggested.length ? suggested : [issue.title]).join("\n"),
-    ),
-    [publishDraft, setPublishDraft] = useState(false),
-    [notes, setNotes] = useState(""),
-    [preview, setPreview] = useState<Preview>(),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
-    [unknown, setUnknown] = useState(false);
+  const draftType = issue.url.includes("/-/issues/") ? "Draft MR" : "Draft PR";
+  const delivery = localOnly
+    ? t("仅本地 · 新运行，不沿用旧审批", "Local only · New run, new approvals")
+    : demo
+      ? t("仅模拟，不推送", "Simulation only")
+      : t("验收通过后自动创建 ", "Create after acceptance · ") + draftType;
   useEffect(() => {
     const d = ref.current!;
+    if (!counted.current) {
+      runMetrics(owner, demo).record();
+      counted.current = true;
+    }
     d.showModal();
     return () => d.close();
-  }, []);
-  const capabilities = useQuery({
-    ...capabilityOptions(owner),
-    enabled: !preview,
-  });
-  const capError = capabilities.error?.message;
-  const candidates = capabilities.data && [
-    ...capabilities.data.candidates,
-    ...(capabilities.data.roster ?? []).filter(
-      (b) =>
-        additionalBotIds.includes(b.id) &&
-        !capabilities.data.candidates.some((c) => c.id === b.id),
-    ),
-  ];
-  const incomplete =
-    candidates &&
-    candidates.length !==
-      capabilities.data!.candidates.length + additionalBotIds.length;
-  async function submit() {
-    if (busy) return;
-    setBusy(true);
-    setError("");
-    const target = { repo: issue.repo, number: issue.number };
-    try {
-      if (!preview)
-        setPreview(
-          await api.preview({
-            ...target,
-            lang: t("zh", "en") === "en" ? "en" : "zh",
-            criteria: criteria
-              .split("\n")
-              .map((s) => s.trim())
-              .filter(Boolean),
-            notes,
-            publishDraft,
-          }),
-        );
-      else if (unknown) {
-        const result = await api.issue(target, true);
-        const run = result.history.find((run) => run.id === preview.id);
-        if (run) created(run);
-        else {
-          setUnknown(false);
-          setError("STALE");
-          setPreview(undefined);
-        }
-      } else created(await api.start({ ...target, id: preview.id }));
-    } catch (e) {
-      const code = (e as Error).message;
-      if (
-        preview &&
-        !/^(STALE|DRAFT_PLAN|DRAFT_PERMISSION|EXISTS|ACTIVE|GIT|BOT(_.*)?|CLAUDE_.*|CODEX_.*|WORKFLOW|ACCESS|AUTH|CLOSED)$/.test(
-          code,
-        )
-      )
-        setUnknown(true);
-      else if (preview) setPreview(undefined);
-      setError(code);
-    } finally {
-      setBusy(false);
-    }
-  }
+  }, [owner, demo]);
   return (
     <dialog
       ref={ref}
@@ -138,44 +70,64 @@ export default function StartRunDrawer({
           submit();
         }}
       >
-        <div className="p-6 space-y-5 overflow-auto grow">
-          <div className="row justify-between">
-            <h2 id="start" className="text-xl">
-              {preview
-                ? t("确认执行范围", "Confirm scope")
-                : t("启动运行", "Start run")}
-            </h2>
-            <button
-              type="button"
-              disabled={busy}
-              aria-label="Close"
-              onClick={close}
-            >
-              <X />
-            </button>
-          </div>
-          <p className="hint">
-            {key(issue)}　/　{demo ? "Demo" : "Local Runner"}
-          </p>
-          <h2>{issue.title}</h2>
-          <details>
-            <summary>{t("议题原文", "Issue description")}</summary>
-            <IssueBody issue={issue} t={t} />
-          </details>
+        <header className="row justify-between shrink-0 border-b px-4 py-4 sm:px-6">
+          <h2 id="start" className="text-lg">
+            {preview
+              ? t("确认执行范围", "Confirm scope")
+              : t("启动运行", "Start run")}
+          </h2>
+          <button
+            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-tone"
+            type="button"
+            disabled={busy}
+            aria-label={t("关闭", "Close")}
+            onClick={close}
+          >
+            <X className="size-5" />
+          </button>
+        </header>
+        <div
+          key={preview?.id ?? "edit"}
+          className="min-h-0 grow overflow-y-auto px-4 py-5 sm:px-6 space-y-5 wrap-anywhere"
+        >
+          <section className="space-y-2">
+            <p className="hint">
+              {key(issue)} · {demo ? "Demo" : "Local Runner"}
+            </p>
+            <h2 className="text-lg leading-snug">{issue.title}</h2>
+            <details className="text-[13px]">
+              <summary className="text-muted">
+                {t("议题原文", "Issue description")}
+              </summary>
+              <IssueBody issue={issue} t={t} />
+            </details>
+          </section>
+          {legacyRetry && (
+            <p className="rounded-lg bg-tone p-3 text-sm">
+              {t(
+                "从当前仓库基准创建新运行，仅带入原验收条件。请核对检查项。旧审批不会恢复，也不会推送。",
+                "Start from the current repository base using only the previous criteria. Review the checks. No previous approval or remote publishing.",
+              )}
+            </p>
+          )}
           {preview ? (
             <>
+              <DeliveryPreview preview={preview} t={t} />
+              <section className="space-y-2">
+                <h2 className="text-sm">
+                  {t("验收条件", "Acceptance criteria")}
+                </h2>
+                <ol className="list-decimal pl-5 space-y-1.5">
+                  {preview.criteria.map((criterion, index) => (
+                    <li key={index}>{criterion}</li>
+                  ))}
+                </ol>
+              </section>
+              {notes && <p className="whitespace-pre-wrap">{notes}</p>}
               <section className="panel">
                 <RunSnapshot r={preview} t={t} />
               </section>
-              <h2>{t("验收条件", "Criteria")}</h2>
-              {preview.criteria.map((s, i) => (
-                <p key={i}>
-                  {i + 1}.　{s}
-                </p>
-              ))}
-              <DeliveryPreview preview={preview} t={t} />
-              <p className="whitespace-pre-wrap">{notes}</p>
-              <p className="text-warn">
+              <p className="text-warn text-[13px]">
                 {demo
                   ? t("仅模拟执行", "Simulation only")
                   : preview.runtime?.startsWith("Qoder Cloud Agents")
@@ -191,83 +143,45 @@ export default function StartRunDrawer({
             </>
           ) : (
             <>
-              <details className="panel">
-                <summary>
-                  <Route className="inline mr-2" />
-                  FlowAgent · {t("自动分派", "Auto assign")}
-                </summary>
-                <p>
-                  {t(
-                    "根据任务和上轮结果选择分析、修复、已配置的检查或复核。",
-                    "Selects research, fix, diff checks or review based on observations.",
-                  )}
-                </p>
-                <b>
-                  Local Runner ·{" "}
-                  {additionalBotIds.length
-                    ? t("可用候选", "Available Bots")
-                    : t("可用角色", "Available roles")}{" "}
-                  {candidates
-                    ? candidates.filter((c) => c.available).length +
-                      "/" +
-                      candidates.length
-                    : null}
-                </b>
-                {incomplete && (
-                  <p className="text-bad" role="alert">
-                    {message("BOT_POOL", t)}
+              <WorkflowSummary
+                t={t}
+                owner={owner}
+                additionalBotIds={additionalBotIds}
+                delivery={delivery}
+              />
+              {automatic ? (
+                <section className="space-y-2">
+                  <h3 className="font-semibold">
+                    {t("自动生成验收方案", "Automatic acceptance plan")}
+                  </h3>
+                  <p className="text-sm text-muted">
+                    {t(
+                      "FlowAgent 将分析议题和仓库，生成验收条件与隔离回归测试，先复现问题，再修复和独立复核。",
+                      "FlowAgent will inspect the issue and repository, generate isolated regression tests, reproduce the bug, then coordinate fixes and independent review.",
+                    )}
                   </p>
-                )}
-                {capError ? (
-                  <div role="alert" className="text-bad">
-                    {message(capError, t)}{" "}
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => void capabilities.refetch()}
-                      disabled={capabilities.isFetching}
-                    >
-                      {t("重试", "Retry")}
-                    </button>
-                  </div>
-                ) : (
-                  !candidates && <Skeleton />
-                )}
-                {candidates?.map((bot) => (
-                  <div key={bot.id} className="border-t pt-3">
-                    <Capability {...{ bot, t }} />
-                  </div>
-                ))}
-              </details>
-              {!demo && (
-                <label className="block font-medium">
-                  {t("交付方式", "Delivery")}
-                  <select
-                    className="mt-2 block w-full"
-                    value={publishDraft ? "draft" : "local"}
-                    onChange={(e) =>
-                      setPublishDraft(e.target.value === "draft")
-                    }
-                  >
-                    <option value="local">{t("仅本地", "Local only")}</option>
-                    <option value="draft">
-                      {t(
-                        "验收后创建或更新草稿",
-                        "Create or update draft after acceptance",
-                      )}{" "}
-                      ·{" "}
-                      {issue.url.startsWith("https://github.com/")
-                        ? "PR"
-                        : "MR"}
-                    </option>
-                  </select>
-                </label>
+                  <p className="text-sm text-warn">
+                    {t(
+                      "启动即允许修改 src、lib 或 packages 下最多 6 个已有 JavaScript 源文件。通过后推送分支并创建含验收条件的草稿，可能触发 CI，不合并。",
+                      "Starting authorizes edits to up to six existing JavaScript files under src, lib or packages, then a push and draft with public criteria after acceptance. CI may run. No merge.",
+                    )}
+                  </p>
+                </section>
+              ) : (
+                <AcceptanceCriteria
+                  t={t}
+                  items={criteria}
+                  onChange={setCriteria}
+                />
               )}
-              <label className="block font-medium">
-                {t("补充说明（可选）", "Additional instructions (optional)")}
+              <label className="block font-semibold">
+                {t("补充说明", "Additional instructions")}{" "}
+                <span className="hint font-normal">
+                  {t("（可选）", "(optional)")}
+                </span>
                 <textarea
-                  className="block w-full mt-2 font-normal"
-                  rows={4}
+                  className="block w-full mt-2 font-normal resize-y"
+                  rows={3}
                   maxLength={5000}
                   placeholder={t(
                     "补充目标、约束或注意事项…",
@@ -277,22 +191,6 @@ export default function StartRunDrawer({
                   onChange={(e) => setNotes(e.target.value)}
                 />
               </label>
-              <label className="block font-medium">
-                {t("验收条件", "Acceptance criteria")}
-                <textarea
-                  required
-                  className="block w-full mt-2 font-normal leading-7"
-                  rows={5}
-                  value={criteria}
-                  onChange={(e) => setCriteria(e.target.value)}
-                />
-              </label>
-              <p className="hint">
-                {t(
-                  "每行一条，可编辑。请确认每项均可验证。",
-                  "Edit one per line. Make sure each is verifiable.",
-                )}
-              </p>
             </>
           )}
         </div>
@@ -301,7 +199,7 @@ export default function StartRunDrawer({
             {message(error, t)}
           </p>
         )}
-        <footer className="row justify-end border-t px-6 py-4">
+        <footer className="row shrink-0 justify-end border-t px-4 py-4 sm:px-6">
           <Button
             type="button"
             variant="outline"
@@ -312,13 +210,23 @@ export default function StartRunDrawer({
           >
             {preview && !unknown ? t("返回", "Back") : t("取消", "Cancel")}
           </Button>
-          <Button disabled={busy} type="submit">
+          <Button disabled={busy || (!preview && invalid)} type="submit">
             {busy ? (
-              <Skeleton kind="line" />
+              automatic ? (
+                t("正在分析仓库并验证方案…", "Planning and testing…")
+              ) : (
+                <Skeleton kind="line" />
+              )
             ) : unknown ? (
               t("核对启动结果", "Check result")
             ) : preview ? (
-              t("确认并启动", "Confirm and start")
+              preview.publication ? (
+                t("授权并启动", "Authorize and start")
+              ) : (
+                t("确认并启动", "Confirm and start")
+              )
+            ) : automatic ? (
+              t("授权并自动运行", "Authorize and run")
             ) : (
               t("预览并确认", "Preview")
             )}

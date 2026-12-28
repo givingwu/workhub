@@ -1,9 +1,9 @@
+import { BotTool } from "@workhub/contracts/tools.mts";
+import type { ToolCommands } from "@workhub/tools/node-commands.mts";
+import type { ProcessLog, ProcessManager } from "@workhub/tools/process.mts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ToolCommands } from "@workhub/tools/node-commands.mts";
-import { BotTool, type BotToolName } from "@workhub/contracts/tools.mts";
-import type { ExecutionAgent, McpDef } from "@workhub/contracts/contracts.mts";
-import type { ProcessLog, ProcessManager } from "@workhub/tools/process.mts";
+import { type AiInput, claudeArgs, codexArgs } from "./cli-arguments.ts";
 import { qoder } from "./qoder.mts";
 export interface AiResult {
   processLog?: ProcessLog;
@@ -26,23 +26,7 @@ export class AiAdapter {
     this.commands = commands;
     this.process = process;
   }
-  async run(input: {
-    runId: string;
-    attemptId: string;
-    cwd: string;
-    attemptDir: string;
-    prompt: string;
-    agent: ExecutionAgent;
-    gatewayTools?: BotToolName[];
-    write: boolean;
-    commands: string[][];
-    servers: McpDef[];
-    artifactRoot?: string;
-    artifacts?: { id: string; relativePath: string; digest: string }[];
-    signal: AbortSignal;
-    schema?: unknown;
-    onEvent: (type: string, message: string, payload?: unknown) => void;
-  }): Promise<AiResult> {
+  async run(input: AiInput): Promise<AiResult> {
     const { agent } = input;
     if (agent.runtime === "qoder") {
       if (
@@ -85,6 +69,7 @@ export class AiAdapter {
         root: input.cwd,
         enabledTools,
         write: input.write,
+        writeFiles: input.writeFiles,
         commands: input.commands,
         trace,
         mcpServers: input.servers,
@@ -95,7 +80,6 @@ export class AiAdapter {
       { mode: 0o600 },
     );
     const gateway = this.commands.gateway(configPath);
-    let argv: string[];
     let text = "",
       complete = false,
       failed = false;
@@ -135,74 +119,11 @@ export class AiAdapter {
         return `[Task image ${images.length}]`;
       },
     );
-    const base = `Task execution context: ${input.cwd}. Only use the flowtory MCP capability tools. Never push, merge, commit, deploy or contact external systems except explicit bound tools. Do not expose credentials. ${input.write ? "Writes are limited to this worktree." : "This is a read-only step."}\nAgent: ${input.agent.name}\n${input.agent.purpose}\n${prompt}`;
-    if (input.agent.runtime === "codex") {
-      argv = [
-        "codex",
-        "-a",
-        "never",
-        "exec",
-        "--json",
-        "--ephemeral",
-        ...(input.cwd === input.attemptDir ? ["--skip-git-repo-check"] : []),
-        "--sandbox",
-        input.write ? "workspace-write" : "read-only",
-        "-C",
-        input.cwd,
-        "--disable",
-        "shell_tool",
-        "--disable",
-        "multi_agent",
-        "--disable",
-        "apps",
-        "--disable",
-        "browser_use",
-        "--disable",
-        "image_generation",
-        "-c",
-        `mcp_servers={flowtory={default_tools_approval_mode="approve",command=${JSON.stringify(gateway.command)},args=${JSON.stringify(gateway.args)},enabled_tools=${JSON.stringify(enabledTools)}}}`,
-      ];
-      for (const image of images) argv.push("--image", image.path);
-      if (input.agent.model) argv.push("-m", input.agent.model);
-      if (input.schema) {
-        const path = join(input.attemptDir, "response.schema.json");
-        writeFileSync(path, JSON.stringify(input.schema));
-        argv.push("--output-schema", path);
-      }
-      argv.push("-");
-    } else {
-      const cfg = join(input.attemptDir, "claude-mcp.json");
-      writeFileSync(
-        cfg,
-        JSON.stringify({
-          mcpServers: {
-            flowtory: gateway,
-          },
-        }),
-        { mode: 0o600 },
-      );
-      argv = [
-        "claude",
-        "-p",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        "--no-session-persistence",
-        "--strict-mcp-config",
-        "--mcp-config",
-        cfg,
-        "--tools",
-        "",
-        "--permission-mode",
-        "dontAsk",
-        "--allowedTools",
-        "mcp__flowtory__*",
-      ];
-      if (images.length) argv.push("--input-format", "stream-json");
-      if (input.agent.model) argv.push("--model", input.agent.model);
-      if (input.schema)
-        argv.push("--json-schema", JSON.stringify(input.schema));
-    }
+    const base = `Task execution context: ${input.cwd}. Only use the flowtory MCP capability tools. Never push, merge, commit, deploy or contact external systems except explicit bound tools. Do not expose credentials. ${input.writeFiles ? "Use write_file only for these paths: " + JSON.stringify(input.writeFiles) : input.write ? "Writes are limited to this worktree." : "This is a read-only step."}\nAgent: ${input.agent.name}\n${input.agent.purpose}\n${prompt}`;
+    const argv =
+      input.agent.runtime === "codex"
+        ? codexArgs(input, gateway, enabledTools, images)
+        : claudeArgs(input, gateway, images.length > 0);
     const result = await this.process.run(input.runId, argv, {
       cwd: input.cwd,
       attemptId: input.attemptId,

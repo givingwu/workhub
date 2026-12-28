@@ -59,7 +59,13 @@ export default function CriterionEvidence({
           {labels[manual.result] ?? manual.result} · {manual.reason}
         </p>
       ))}
-      {row.reason && <p>{row.reason}</p>}
+      {row.reason && (
+        <p>
+          {row.reason === "Evidence snapshot is unknown"
+            ? t("缺少可核对的验收快照。", "Evidence snapshot is unknown")
+            : row.reason}
+        </p>
+      )}
     </article>
   );
 }

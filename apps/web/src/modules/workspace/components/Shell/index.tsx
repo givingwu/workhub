@@ -1,84 +1,59 @@
 import { Skeleton } from "@/components/Skeleton";
 import {
-  Outlet,
-  useLocation,
-  useNavigate,
-  useParams,
-  useRouter,
-  useSearch,
-} from "@tanstack/react-router";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import {
   type Go,
   type Workspace,
-  queryFor,
   destination,
-  viewPath,
+  queryFor,
   WorkspaceContext,
 } from "@/contexts/Workspace.context";
-import { useTranslation } from "react-i18next";
+import { message } from "@/locales/workspace";
+import { type T, attention, key, short } from "@/models/Workspace.model";
 import type { Result } from "@/services/WorkhubApi.service";
 import {
-  currentOwner,
-  workspaceApi,
-  sessionApi,
   queries,
   sessionOptions,
   usePreferences,
   watchRuns,
+  workspaceApi,
 } from "@/services/Workspace.service";
+import { useQuery } from "@tanstack/react-query";
+import {
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import { Button } from "@workhub/ui/button.tsx";
+import {
+  Bot,
+  CircleDot,
+  FolderGit2,
+  Globe,
+  Inbox,
+  Link2,
+  Moon,
+  PanelLeft,
+  Search,
+  Settings,
+  Sun,
+  X,
+} from "lucide-react";
 import {
   startTransition,
   useDeferredValue,
-  useCallback,
-  useState,
-  useMemo,
   useEffect,
+  useMemo,
   useRef,
+  useState,
 } from "react";
-import {
-  Route,
-  Globe,
-  Sun,
-  Moon,
-  ArrowRight,
-  PanelLeft,
-  Search,
-  Link2,
-  CircleDot,
-  Inbox,
-  Bot,
-  Settings,
-  FolderGit2,
-  ChevronDown,
-  X,
-} from "lucide-react";
-import { message } from "@/locales/workspace";
-import {
-  type T,
-  type Account,
-  attention,
-  short,
-  key,
-} from "@/models/Workspace.model";
-import ProviderLogo from "../ProviderLogo";
-import ProjectIcon from "../ProjectIcon";
-import LocalRepositories, { type Project } from "../LocalRepositories";
-import AccountBar from "../AccountBar";
-import SavedAccounts from "../SavedAccounts";
-import ProviderConnect from "../ProviderConnect";
+import { useTranslation } from "react-i18next";
+import LocalRepositories from "../LocalRepositories";
 
-function Brand() {
-  return (
-    <div className="row font-semibold text-xl">
-      <span className="bg-ink text-paper p-2 rounded-lg">
-        <Route />
-      </span>
-      Workhub
-    </div>
-  );
-}
+import { useProjects } from "../../hooks/projects.hook";
+import { useWorkspaceActions } from "../../hooks/workspaceActions.hook";
+import { WorkspaceLogin } from "./WorkspaceLogin";
+import { WorkspaceSidebar } from "./WorkspaceSidebar";
 export default function App() {
   const { data, error, isPending, refetch } = useQuery(sessionOptions);
   const session = data?.session;
@@ -110,39 +85,18 @@ function Shell({
   sessionError?: string;
   refreshSession: () => Promise<unknown>;
 }) {
-  const [busy, setBusy] = useState(false),
-    [resolving, resolveBusy] = useState(false),
-    [retryAction, retryAs] = useState<
-      "resolve" | "connect" | "switch" | "reload"
-    >("reload"),
-    [actionError, setError] = useState("");
-  const retryTarget = useRef<{
-    key?: string;
-    provider?: Account["provider"];
-    host?: string;
-  }>({});
-  const error = actionError || sessionError;
   const { i18n, t: translate } = useTranslation();
   const en = i18n.language === "en";
   const { dark, setTheme } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
-  const router = useRouter();
   const params = useParams({ strict: false });
   const searchParams = useSearch({ strict: false });
   const q = queryFor(location.pathname, searchParams, params.number);
   const [memory, remember] = useState<Workspace["board"]["memory"]>(null);
   const [show, setShow] = useState(innerWidth >= 900),
-    [search, setSearch] = useState(""),
-    [find, setFind] = useState(false),
-    [filter, setFilter] = useState(""),
-    [fold, setFold] = useState(false);
+    [search, setSearch] = useState("");
   const [refresh, reload] = useState(0);
-  const warmTimer = useRef<number | undefined>(undefined);
-  useEffect(
-    () => () => clearTimeout(warmTimer.current),
-    [session, location.pathname],
-  );
   const input = useRef<HTMLInputElement>(null);
   const t: T = (c, e) => (en ? e : c);
   const signedIn = session && "account" in session ? session : undefined;
@@ -153,6 +107,7 @@ function Shell({
     number = Number(q.get("issue")),
     view = q.get("view") || "board";
   const local = account?.provider === "Local";
+  const [actionError, setError] = useState("");
   const go: Go = (data, replace = false) => {
     const p = new URLSearchParams(q);
     for (const [k, v] of Object.entries(data)) {
@@ -195,81 +150,18 @@ function Shell({
       window.removeEventListener("keydown", shortcut);
     };
   }, []);
-  const fail = (error: Error) => setError(error.message);
-  async function connect(provider?: Account["provider"], host?: string) {
-    retryTarget.current = { provider, host };
-    retryAs("connect");
-    setBusy(true);
-    setError("");
-    try {
-      if (provider === "Local") {
-        if (!(await sessionApi.folder()).opened) return;
-        home();
-      } else if (provider) await sessionApi.connect({ provider, host });
-      await refreshSession();
-    } catch (e) {
-      fail(e as Error);
-    } finally {
-      setBusy(false);
-    }
-  }
   const api = useMemo(() => workspaceApi(owner), [owner]);
-  const projectQuery = useInfiniteQuery({
-    queryKey: ["projects", owner],
-    initialPageParam: 1,
-    enabled: !!owner,
-    queryFn: ({ pageParam, signal }) =>
-      api.projects({ page: pageParam }, signal),
-    getNextPageParam: (page, _pages, pageNumber) =>
-      !local && page.length === 20 ? pageNumber + 1 : undefined,
-  });
-  const projectMap = useMemo(() => {
-    const map = new Map<string, Project>();
-    for (const item of projectQuery.data?.pages.flat() ?? []) {
-      const project = typeof item === "string" ? { name: item } : item;
-      map.set(project.name, project);
-    }
-    return map;
-  }, [projectQuery.data]);
-  const projects = useMemo(() => Array.from(projectMap.keys()), [projectMap]);
-  const duplicateNames = useMemo(() => {
-    const seen = new Set<string>(),
-      duplicates = new Set<string>();
-    for (const path of projects) {
-      const name = short(path) ?? path;
-      if (seen.has(name)) duplicates.add(name);
-      seen.add(name);
-    }
-    return duplicates;
-  }, [projects]);
-  function projectLabel(path: string) {
-    const name = short(path) ?? path;
-    if (!duplicateNames.has(name)) return name;
-    if (!local) return path;
-    const parent = path.split("/").slice(1, -1).join("/");
-    return parent ? name + " · " + parent : name;
-  }
-  const loading = projectQuery.isFetching;
-  const more = projectQuery.hasNextPage;
-  const projectError = projectQuery.error?.message;
-  const { fetchNextPage } = projectQuery;
-  const moreProjects = useCallback(() => {
-    if (!loading && more) void fetchNextPage({ cancelRefetch: false });
-  }, [fetchNextPage, loading, more]);
-  const observeProjectEnd = useCallback(
-    (end: HTMLDivElement | null) => {
-      if (!end) return;
-      const observer = new IntersectionObserver(
-        ([entry]) => {
-          if (entry.isIntersecting) moreProjects();
-        },
-        { root: end.parentElement, rootMargin: "0px 0px 96px" },
-      );
-      observer.observe(end);
-      return () => observer.disconnect();
-    },
-    [moreProjects],
-  );
+  const projectList = useProjects(api, owner, local);
+  const {
+    projectQuery,
+    projectMap,
+    projects,
+    projectLabel,
+    loading,
+    more,
+    projectError,
+    moreProjects,
+  } = projectList;
   function refreshWorkspace() {
     void queries.invalidateQueries({ queryKey: ["states", owner] });
     void projectQuery.refetch();
@@ -289,52 +181,28 @@ function Shell({
   useEffect(() => {
     if (owner) return watchRuns();
   }, [owner]);
-  async function resolve() {
-    if (resolving) return;
-    retryAs("resolve");
-    resolveBusy(true);
-    setError("");
-    try {
-      const target = await api.resolve({ url: search });
-      go({
-        from: repo || "*",
-        repo: target.repo,
-        issue: String(target.number || ""),
-        all: target.number ? "" : "1",
-        view: "",
-        tab: "",
-        run: "",
-        start: "",
-      });
-      setSearch("");
-    } catch (e) {
-      fail(e as Error);
-    } finally {
-      resolveBusy(false);
-    }
-  }
-  async function changeAccount(key?: string) {
-    if (busy) return;
-    setError("");
-    if (innerWidth < 900) setShow(false);
-    retryTarget.current = { key };
-    retryAs("switch");
-    setBusy(true);
-    try {
-      if (key) await sessionApi.switchAccount({ key, owner });
-      else await sessionApi.disconnect();
-      home();
-      await queries.resetQueries({
-        queryKey: sessionOptions.queryKey,
-        exact: true,
-      });
-    } catch (e) {
-      fail(e as Error);
-    } finally {
-      setBusy(false);
-    }
-  }
-  const disconnect = () => changeAccount();
+  const {
+    busy,
+    resolving,
+    connect,
+    changeAccount,
+    disconnect,
+    resolve,
+    retry,
+  } = useWorkspaceActions({
+    api,
+    owner,
+    repo,
+    search,
+    setSearch,
+    setError,
+    setShow,
+    refreshSession,
+    home,
+    go,
+    refreshWorkspace,
+  });
+  const error = actionError || sessionError;
   const deferredSearch = useDeferredValue(search);
   const theme = (
     <Button
@@ -361,21 +229,7 @@ function Shell({
       className="row text-bad bg-bad/5 p-3 rounded-lg flex-wrap"
     >
       {message(error, t)}
-      <button
-        className="btn"
-        onClick={() => {
-          setError("");
-          if (retryAction === "switch")
-            void changeAccount(retryTarget.current.key);
-          else if (!account)
-            void connect(
-              retryTarget.current.provider,
-              retryTarget.current.host,
-            );
-          else if (retryAction === "resolve") void resolve();
-          else refreshWorkspace();
-        }}
-      >
+      <button className="btn" onClick={retry}>
         {translate("retry")}
       </button>
       {actionError && (
@@ -386,110 +240,25 @@ function Shell({
     </div>
   );
 
-  if (!signedIn || !account) {
-    const accounts = session?.accounts;
-    const available = hosts.filter(
-      (host) =>
-        host !== "gitlab.com" &&
-        !accounts?.some(
-          (item) =>
-            item.account.provider === "GitLab" && item.account.host === host,
-        ),
-    );
+  if (!signedIn || !account)
     return (
-      <main className="min-h-dvh bg-wash flex flex-col px-4 pb-10">
-        <div className="row justify-end py-5 sm:px-3">
-          {language}
-          {theme}
-        </div>
-        <section className="mx-auto my-auto w-full min-w-0 max-w-[420px] rounded-2xl border bg-paper p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="flex items-center justify-between">
-            <Brand />
-            {session?.demo && (
-              <span className="hint rounded-md bg-tone px-2 py-1">
-                {t("演示模式", "Demo")}
-              </span>
-            )}
-          </div>
-          <h1>
-            {accounts?.length
-              ? t("选择工作区", "Choose a workspace")
-              : t("打开工作区", "Open workspace")}
-          </h1>
-          {alert}
-          {busy && <Skeleton kind="line" />}
-          <SavedAccounts {...{ accounts, t, busy }} onSwitch={changeAccount} />
-          {!!available.length && (
-            <section className="space-y-2">
-              <h3 className="hint px-2">
-                {t("本机已登录", "Signed in locally")}
-              </h3>
-              {available.map((host) => (
-                <button
-                  key={host}
-                  className="row w-full border rounded-xl p-3 hover:bg-tone"
-                  disabled={busy}
-                  onClick={() => connect("GitLab", host)}
-                >
-                  <ProviderLogo gh={false} />
-                  <span className="truncate">{host}</span>
-                  <ArrowRight className="ml-auto text-muted" />
-                </button>
-              ))}
-            </section>
-          )}
-          <div className="space-y-2">
-            {!!(accounts?.length || available.length) && (
-              <h3 className="hint px-2">{t("其他方式", "More options")}</h3>
-            )}
-            <ProviderConnect
-              {...{ hosts, busy, t, connect }}
-              clear={() => setError("")}
-            />
-          </div>
-          <details className="border-t pt-4 text-[13px] text-muted">
-            <summary>{t("登录帮助", "Sign-in help")}</summary>
-            <p className="mt-3">
-              {session?.demo
-                ? t(
-                    "仅使用模拟账号、仓库和运行。",
-                    "Accounts, repositories and runs are simulated.",
-                  )
-                : t(
-                    "Workhub 使用本机 CLI 登录状态。可在终端执行以下命令。",
-                    "Workhub uses your local CLI session. Run these commands in a terminal.",
-                  )}
-            </p>
-            {!session?.demo && (
-              <pre className="mt-3">
-                gh auth login
-                <br />
-                glab auth login --hostname {hosts[0] || "gitlab.com"}
-              </pre>
-            )}
-          </details>
-          {error && !session && (
-            <button className="btn" onClick={disconnect}>
-              {t("解除旧绑定", "Disconnect previous account")}
-            </button>
-          )}
-        </section>
-        <div className="h-8 shrink-0" />
-      </main>
+      <WorkspaceLogin
+        {...{
+          session,
+          hosts,
+          language,
+          theme,
+          t,
+          busy,
+          changeAccount,
+          connect,
+          alert,
+          error,
+          disconnect,
+        }}
+        clear={() => setError("")}
+      />
     );
-  }
-  function warm(path: string) {
-    if (local) return;
-    clearTimeout(warmTimer.current);
-    warmTimer.current = window.setTimeout(() => {
-      if (owner === currentOwner())
-        void router.preloadRoute({
-          to: "/",
-          search: { repo: path, all: q.has("all") ? "1" : undefined },
-        });
-    }, 120);
-  }
-  const gh = account.provider === "GitHub";
   const nav = [
     [
       "board",
@@ -563,125 +332,25 @@ function Shell({
       demo: signedIn.demo,
     },
   };
-  const navButton = ([id, label, Icon]: (typeof nav)[number]) => (
-    <button
-      key={id}
-      className={"nav " + (view === id ? "bg-tone font-medium" : "")}
-      onPointerEnter={() => void router.preloadRoute({ to: viewPath(id) })}
-      onFocus={() => void router.preloadRoute({ to: viewPath(id) })}
-      onClick={() => home(id)}
-    >
-      <Icon />
-      {label}
-      {id === "attention" && !!todo.length && (
-        <span className="ml-auto px-2 py-0.5 rounded-md bg-line/70 text-xs">
-          {todo.length}
-        </span>
-      )}
-    </button>
-  );
   return (
     <div className="flex min-h-dvh">
-      {show && (
-        <>
-          <button
-            className="fixed inset-0 bg-black/30 z-20 min-[900px]:hidden"
-            aria-label="Close"
-            onClick={() => setShow(false)}
-          />
-          <aside className="bg-wash z-30 fixed min-[900px]:sticky top-0 h-dvh border-r w-[228px] shrink-0 flex flex-col px-3 py-4">
-            <div className="pl-1 mb-7">
-              <Brand />
-            </div>
-            <div className="hint ml-2.5 mb-2">
-              {t("工作区", "Workspace")}
-              {signedIn.demo ? " · Demo" : ""}
-            </div>
-            <div className="space-y-1">
-              {nav.slice(0, local ? 1 : 3).map(navButton)}
-            </div>
-            <div className="row justify-between border-t mt-5 pt-4 px-2.5 mb-2 hint">
-              {t("项目", "Projects")}
-              <button
-                aria-label="Search projects"
-                onClick={() => {
-                  setFind(!find);
-                  setFilter("");
-                }}
-              >
-                <Search />
-              </button>
-            </div>
-            {find && (
-              <input
-                autoFocus
-                placeholder={t("搜索项目", "Find project")}
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-            )}
-            <button className="nav font-medium" onClick={() => setFold(!fold)}>
-              <ChevronDown className={fold ? "-rotate-90" : ""} />
-              {local ? <FolderGit2 /> : <ProviderLogo gh={gh} />}
-              <span className="truncate">
-                {local ? account.login : account.provider}
-              </span>
-            </button>
-            <div className="overflow-y-auto grow">
-              {!fold && (
-                <>
-                  {projects
-                    .filter((p) =>
-                      p.toLowerCase().includes(filter.toLowerCase()),
-                    )
-                    .map((p) => (
-                      <button
-                        title={p}
-                        key={p}
-                        className={
-                          "nav !pl-7 mt-1.5 " + (repo === p ? "bg-tone" : "")
-                        }
-                        onFocus={() => warm(p)}
-                        onMouseEnter={() => warm(p)}
-                        onMouseLeave={() => clearTimeout(warmTimer.current)}
-                        onBlur={() => clearTimeout(warmTimer.current)}
-                        onClick={() => home("board", p)}
-                      >
-                        <ProjectIcon src={projectMap.get(p)?.icon} />
-                        <span className="truncate">{projectLabel(p)}</span>
-                      </button>
-                    ))}
-                  {projectQuery.isPending && loading && (
-                    <Skeleton kind="sidebar" />
-                  )}
-                  {projectQuery.isFetchingNextPage && (
-                    <Skeleton kind="project" />
-                  )}
-                  {more && !loading && !projectQuery.isError && (
-                    <div
-                      ref={observeProjectEnd}
-                      aria-hidden="true"
-                      className="h-px"
-                    />
-                  )}
-                  {projectQuery.isFetchNextPageError && !loading && (
-                    <button className="nav" onClick={moreProjects}>
-                      {t("重试", "Retry")}
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
-            <AccountBar
-              session={signedIn}
-              {...{ busy, t }}
-              settings={view === "settings"}
-              onSettings={() => home("settings")}
-              onSwitch={changeAccount}
-            />
-          </aside>
-        </>
-      )}
+      <WorkspaceSidebar
+        {...{
+          signedIn,
+          t,
+          view,
+          repo,
+          show,
+          busy,
+          home,
+          changeAccount,
+          projectList,
+          nav,
+        }}
+        all={q.has("all")}
+        attentionCount={todo.length}
+        close={() => setShow(false)}
+      />
       <main className="flex-1 min-w-0">
         <header className="h-14 row px-3 md:px-6 border-b">
           <button aria-label="Sidebar" onClick={() => setShow(!show)}>
