@@ -5,15 +5,15 @@
   "type": "module",
   "exports": {
     "./api": {
-      "types": "./src/http.mts"
+      "types": "./src/routes/http.mts"
     }
   },
   "dependencies": {
+    "@hono/node-server": "^2.2.0",
+    "@workhub/agent": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/providers": "workspace:*",
     "@workhub/runner": "workspace:*",
-    "hono": "^5.0.6",
-    "@hono/node-server": "^2.2.0",
-    "@workhub/agent": "workspace:*"
+    "hono": "^5.0.6"
   }
 }

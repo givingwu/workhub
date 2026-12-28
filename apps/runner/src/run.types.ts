@@ -2,7 +2,7 @@ import type { Input, Output } from "@workhub/contracts/api";
 import type { draft } from "@workhub/agent/workflow";
 import type { settings, RuntimeInfo, frozenPlan } from "@workhub/agent/bots";
 import type { BotEntry } from "@workhub/agent/bots";
-import type { planFor } from "./acceptance.ts";
+import type { planFor } from "./verification/acceptance.ts";
 
 export type Account = {
   provider: string;
@@ -32,7 +32,7 @@ export interface Delivery {
   reason?: string;
 }
 export interface Preview extends Omit<Configuration, "editor">, PreviewOptions {
-  generated?: import("./automatic-plan.mts").GeneratedPlan;
+  generated?: import("./verification/automatic-plan.mts").GeneratedPlan;
   id: string;
   account: Account;
   issue: Issue;

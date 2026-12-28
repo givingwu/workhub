@@ -4,9 +4,9 @@
 
 浏览器只调用同源 Workhub Server。Server 通过本机 gh 或 glab 验证身份和读取权限，将运行请求交给 Runner。当前 Server 与 Runner 在同一 Node 进程。Workhub 使用单一工作区账号，Bots 的名称和指令按平台身份保存。切换账号不会在命令行注销用户，活动运行期间禁止切换。
 
-[FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/src/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。逐步审批模式最多分派八次，启动时授权文件范围的草稿模式最多分派十三次。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
+[FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/src/execution/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。逐步审批模式最多分派八次，启动时授权文件范围的草稿模式最多分派十三次。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
 
-[FlowService](../apps/runner/src/flow.ts) 将预览和议题关联到执行记录。Workhub 用 Drizzle 读写原 workhub.sqlite 索引，执行记录保留 flowtory/flowtory.sqlite 和原工作树。服务重启后执行中的任务标为中断，新版待审批可恢复。旧版 Mastra 未结束的任务标记中断并使未使用授权失效。升级前应先处理正在运行或待批准的旧任务并备份数据目录。原历史按原始快照展示。
+[FlowService](../apps/runner/src/execution/flow.ts) 将预览和议题关联到执行记录。Workhub 用 Drizzle 读写原 workhub.sqlite 索引，执行记录保留 flowtory/flowtory.sqlite 和原工作树。服务重启后执行中的任务标为中断，新版待审批可恢复。旧版 Mastra 未结束的任务标记中断并使未使用授权失效。升级前应先处理正在运行或待批准的旧任务并备份数据目录。原历史按原始快照展示。
 
 ## 账号与检查
 
@@ -30,7 +30,7 @@ GitLab 预览要求匹配实例的 HTTPS Git 权限。工作台对该仓库使�
 
 ## 未来云端接入
 
-[传输接口](../apps/runner/src/transport.ts) 的版本 1 请求含 requestId、runner、op、args。平台读取、运行环境、预览和运行生命周期操作走进程内 JSON 请求。账号绑定和本地索引仍由同进程访问。目前没有开放网络 RPC。切换到云端前需增加工作区身份、Runner 双向认证、服务端任务归属、持久化去重、租约与取消回执。远程 Runner 需要独立验证请求权限、审批操作摘要、工作树与命令配置。Git 凭据和本机模型凭据应保留在 Runner。
+[传输接口](../apps/runner/src/transport/transport.ts) 的版本 1 请求含 requestId、runner、op、args。平台读取、运行环境、预览和运行生命周期操作走进程内 JSON 请求。账号绑定和本地索引仍由同进程访问。目前没有开放网络 RPC。切换到云端前需增加工作区身份、Runner 双向认证、服务端任务归属、持久化去重、租约与取消回执。远程 Runner 需要独立验证请求权限、审批操作摘要、工作树与命令配置。Git 凭据和本机模型凭据应保留在 Runner。
 
 ## Bots 与执行记录
 

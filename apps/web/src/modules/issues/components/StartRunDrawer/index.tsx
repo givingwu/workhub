@@ -2,7 +2,7 @@ import { Skeleton } from "@/components/Skeleton";
 import { message } from "@/locales/workspace";
 import { key } from "@/models/Workspace.model";
 import { runMetrics } from "@/services/RunMetrics.service";
-import { Button } from "@workhub/ui";
+import { Button } from "@/components/ui/Button";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import AcceptanceCriteria from "../AcceptanceCriteria";

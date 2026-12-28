@@ -139,7 +139,7 @@ try {
       { owner: session.owner, action, data },
     );
   type State =
-    import("../packages/contracts/src/api.mts").Output<"states">[number];
+    import("../packages/contracts/src/api/api.mts").Output<"states">[number];
   const states: State[] = await demoPost("states");
   const run = states.find((s) => s.number === 236);
   const seen = states.find((s) => s.number === 36);

@@ -1,28 +1,31 @@
-import { commitIdentity } from "../apps/runner/src/commit-identity.ts";
+import { commitIdentity } from "../apps/runner/src/delivery/commit-identity.ts";
 import {
   continueBranch,
   validBranch,
   branchFor,
-} from "../apps/runner/src/task-branch.ts";
+} from "../apps/runner/src/delivery/task-branch.ts";
 import { incompleteRecord } from "./fixtures/record.ts";
-import type { RunView } from "../apps/runner/src/acceptance.ts";
-import { LocalRunner } from "../apps/runner/src/runner.ts";
-import { draftAdapter } from "../packages/providers/src/drafts.ts";
+import type { RunView } from "../apps/runner/src/verification/acceptance.ts";
+import { LocalRunner } from "../apps/runner/src/execution/runner.ts";
+import { draftAdapter } from "../packages/providers/src/remote/drafts.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
-import { exec } from "../packages/providers/src/platform.ts";
-import { reportFor, requireVerified } from "../apps/runner/src/acceptance.ts";
+import { exec } from "../packages/providers/src/remote/platform.ts";
+import {
+  reportFor,
+  requireVerified,
+} from "../apps/runner/src/verification/acceptance.ts";
 import {
   checkDraft,
   publicationFor,
   requestFor,
   prepareCommit,
   pushDraftBranch,
-} from "../apps/runner/src/delivery.ts";
-import { FlowService } from "../apps/runner/src/flow.ts";
+} from "../apps/runner/src/delivery/delivery.ts";
+import { FlowService } from "../apps/runner/src/execution/flow.ts";
 
 const issue = { number: 16, repo: "group/sub/demo" };
 const config = {

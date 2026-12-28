@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join, isAbsolute } from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { z } from "zod";
 import { check } from "@workhub/contracts/errors";
 
@@ -21,6 +21,7 @@ export const BrowserPlan = z.object({
 export function browserChecks(
   browser: z.infer<typeof BrowserPlan>,
   criteria: string[],
+  executable: string,
 ) {
   const manifest = JSON.parse(
     readFileSync(join(browser.root, "package.json"), "utf8"),
@@ -64,12 +65,7 @@ export function browserChecks(
       requireScreenshot: true,
       command: [
         process.execPath,
-        fileURLToPath(
-          new URL(
-            "../../../../apps/runner/src/browser-check.ts",
-            import.meta.url,
-          ),
-        ),
+        executable,
         JSON.stringify({ root: browser.root, launch, actions }),
       ],
     })),

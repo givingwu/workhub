@@ -5,6 +5,6 @@
 | 原模块 | Workhub 改动 |
 |---|---|
 | server/engine/orchestrator.mts、shared/bot-tools.mts | packages/agent/src/flowagent、packages/agent/src/bots。显式角色与稳定 ID 分离，冻结预算、阻止无进展循环，系统检查与 Bot 工具分开 |
-| server/engine/engine.mts | apps/runner/engine.mts。保留本地任务生命周期、审批、检查和恢复，移除静态编排、远程部署与发布，观察和分派策略移入 Core |
-| server/adapters | packages/providers/git、runtimes、tools、verification。调整模块路径及 MCP 网关定位 |
-| server/domain、shared、server/storage | packages/contracts、bots、verification、database。裁剪契约与预检，保留执行库格式，新增 Drizzle 产品索引 |
+| server/engine/engine.mts | apps/runner/src/execution/engine.mts。保留本地任务生命周期、审批、检查和恢复，移除静态编排、远程部署与发布，观察和分派策略移入 Core |
+| server/adapters | packages/providers/src/git、packages/runtime、packages/agent/src/verification。调整模块路径及 MCP 网关定位 |
+| server/domain、shared、server/storage | packages/contracts、packages/agent、packages/database。裁剪契约与预检，保留执行库格式，新增 Drizzle 产品索引 |

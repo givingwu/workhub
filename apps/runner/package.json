@@ -4,25 +4,25 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/runner.ts",
-    "./flow": "./src/flow.ts",
-    "./metrics": "./src/metrics.ts",
-    "./transport": "./src/transport.ts",
+    ".": "./src/execution/runner.ts",
+    "./flow": "./src/execution/flow.ts",
+    "./metrics": "./src/reports/metrics.ts",
+    "./transport": "./src/transport/transport.ts",
     "./types": "./src/run.types.ts"
   },
   "dependencies": {
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/lint": "21.3.0",
     "@commitlint/load": "21.3.0",
+    "@workhub/agent": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/database": "workspace:*",
     "@workhub/providers": "workspace:*",
+    "@workhub/runtime": "workspace:*",
     "path-to-regexp": "3.3.0",
     "quickjs-emscripten": "0.32.0",
     "vue": "2.7.16",
     "vue-router": "3.6.5",
-    "zod": "^4.6.7",
-    "@workhub/agent": "workspace:*",
-    "@workhub/runtime": "workspace:*"
+    "zod": "^4.6.7"
   }
 }

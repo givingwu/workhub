@@ -10,13 +10,13 @@ import {
 } from "node:fs/promises";
 import { join, basename } from "node:path";
 import { tmpdir } from "node:os";
-import { scanFolder } from "../apps/server/src/folders.ts";
-import { exec, Platform } from "../packages/providers/src/platform.ts";
+import { scanFolder } from "../packages/providers/src/local/folders.ts";
+import { exec, Platform } from "../packages/providers/src/remote/platform.ts";
 import {
   accounts,
   remember,
   restoreAccounts,
-} from "../apps/server/src/workspaces.ts";
+} from "../apps/server/src/services/workspaces.ts";
 
 test("discover independent repositories but skip hidden trees, linked checkouts and dependencies", async (t) => {
   const root = await realpath(

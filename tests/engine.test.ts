@@ -1,5 +1,5 @@
 import { nodeCommands } from "../packages/runtime/src/tools/node-commands.mts";
-import { contracts } from "../packages/contracts/src/api.mts";
+import { contracts } from "../packages/contracts/src/api/api.mts";
 import {
   settings,
   saveSettings,
@@ -11,11 +11,14 @@ import { mkdtemp, rm, mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
-import { FlowService } from "../apps/runner/src/flow.ts";
-import { parseLink, exec } from "../packages/providers/src/platform.ts";
+import { FlowService } from "../apps/runner/src/execution/flow.ts";
+import { parseLink, exec } from "../packages/providers/src/remote/platform.ts";
 import { digest as sourceDigest } from "../packages/contracts/src/digest.mts";
-import { Demo } from "../apps/server/src/demo.ts";
-import { runnerClient, localTransport } from "../apps/runner/src/transport.ts";
+import { Demo } from "../apps/server/src/demo/demo.ts";
+import {
+  runnerClient,
+  localTransport,
+} from "../apps/runner/src/transport/transport.ts";
 import { digest } from "../packages/agent/src/workflow/workflow.mts";
 
 const a = { provider: "GitLab", host: "gitlab.com" };
@@ -844,7 +847,7 @@ exec "${git}" "\${args[@]}"
   });
   const platform = f.runner.platform("GitHub");
   let draft:
-      | import("../packages/providers/src/drafts.ts").RemoteDraft
+      | import("../packages/providers/src/remote/drafts.ts").RemoteDraft
       | undefined,
     posts = 0,
     reads = 0;
@@ -939,7 +942,8 @@ exec "${git}" "\${args[@]}"
     "demo demo 248+demo@users.noreply.github.com 248+demo@users.noreply.github.com",
   );
   assert.equal(draft.head.ref, "chore/issue-248-update-text");
-  const { requireVerified } = await import("../apps/runner/src/acceptance.ts");
+  const { requireVerified } =
+    await import("../apps/runner/src/verification/acceptance.ts");
   const state = await service.flow.view(result.flowId);
   assert.throws(
     () =>

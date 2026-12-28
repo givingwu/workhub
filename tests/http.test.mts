@@ -1,6 +1,6 @@
 import { rpc } from "../apps/web/src/services/WorkhubApi.service.ts";
 import { it, expect, vi } from "vitest";
-import { createApp } from "../apps/server/src/http.mts";
+import { createApp } from "../apps/server/src/routes/http.mts";
 type RuntimeInput = Parameters<typeof rpc.flowRuntime>[0];
 // @ts-expect-error The client cannot select arbitrary executables.
 const invalidRuntime: RuntimeInput = { owner: "o", kind: "custom-command" };

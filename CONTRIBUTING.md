@@ -19,15 +19,15 @@ Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook c
 Use TypeScript for source, scripts, configuration and tests. Node 24 runs the server and scripts directly. Use explicit file extensions in imports, `import type` for types and erasable syntax. Keep the existing `.mts` entry points. Use `.ts` for new ESM modules and `.tsx` for React components. The repository checks both test suites with strict TypeScript.
 
 - Keep pages, components, hooks, services and translations with their feature in `apps/web/src/modules`. Follow the router's file conventions in `src/routes`. Move code into shared folders when a second feature needs it.
-- Compose concrete adapters in [bootstrap.ts](apps/server/src/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/src/service.ts). Importing the dispatcher must not open a database or start a server.
-- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/src/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
+- Compose concrete adapters in [bootstrap.ts](apps/server/src/bootstrap/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/src/services/service.ts). Importing the dispatcher must not open a database or start a server.
+- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/src/remote/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
 - Place package tests beside the implementation. Vitest discovers `packages/**/*.test.mts` and `tests/**/*.test.mts`. Node runs `tests/*.test.ts`. Use `tests/fixtures` for shared test builders.
 - Implement checkout and Git inspection in [the Git provider](packages/providers/git). Runner code imports these modules via `@workhub/providers/git/`. Keep publication policy and approval checks in Runner.
 
 ## Where to make a change
 
 - **Web** — [Frontend guide](apps/web/README.md). Generated routes stay out of Git.
-- **API** — Define inputs and public responses in [contracts](packages/contracts/src/api.mts), register the Hono route in [http.mts](apps/server/src/http.mts), then bind the inferred client and response schema in [WorkhubApi.service.ts](apps/web/src/services/WorkhubApi.service.ts). Add a protocol test and a type test for invalid calls.
+- **API** — Define inputs and public responses in [contracts](packages/contracts/src/api/api.mts), register the Hono route in [http.mts](apps/server/src/routes/http.mts), then bind the inferred client and response schema in [WorkhubApi.service.ts](apps/web/src/services/WorkhubApi.service.ts). Add a protocol test and a type test for invalid calls.
 - **Execution** — [FlowAgent](packages/agent/src/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
 
 Keep changes focused. Explain what a user can now do, which checks you ran and any limits. Use a disposable repository for live experiments. See the [security policy](SECURITY.md) for private reports.

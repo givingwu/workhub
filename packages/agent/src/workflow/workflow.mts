@@ -110,6 +110,7 @@ const checkPlan = z.object({
 export function configuration(
   root: string,
   issue: { url: string; body?: string },
+  browserRunner?: string,
 ) {
   const file = join(root, "checks.json");
   if (!existsSync(file)) return;
@@ -140,7 +141,12 @@ export function configuration(
     }
     const config = checkPlan.parse(data);
     if (config.browser) {
-      const generated = browserChecks(config.browser, config.criteria);
+      check(browserRunner, "WORKFLOW");
+      const generated = browserChecks(
+        config.browser,
+        config.criteria,
+        browserRunner,
+      );
       config.steps = generated.steps;
       config.checks.push(...generated.checks.map((c) => PlannedCheck.parse(c)));
     }
@@ -149,9 +155,11 @@ export function configuration(
     check(false, "WORKFLOW");
   }
 }
-export function draft(p: Preview, root: string | null) {
+export function draft(p: Preview, root: string | null, browserRunner?: string) {
   const { issue, account, bots, criteria } = p;
-  const config = p.generated ?? (root ? configuration(root, issue) : undefined);
+  const config =
+    p.generated ??
+    (root ? configuration(root, issue, browserRunner) : undefined);
   const checks =
     config && digest(config.criteria) === digest(criteria) ? config.checks : [];
   const agents = (Object.keys(builtins) as Role[]).map((role) =>

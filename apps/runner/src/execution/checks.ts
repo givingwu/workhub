@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { extractScreenshot } from "../screenshot.mts";
+import { extractScreenshot } from "../verification/screenshot.mts";
 
 import { plannedChecks } from "@workhub/contracts/acceptance";
 

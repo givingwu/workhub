@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@source "../../../packages/ui";
 @theme inline {
   --color-paper: var(--paper);
   --color-wash: var(--wash);

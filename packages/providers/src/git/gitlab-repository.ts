@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Repository } from "./repository.mts";
-import { check, exec } from "../platform.ts";
+import { check, exec } from "../remote/platform.ts";
 
 type PreviewProject = import("@workhub/contracts").ProjectDef;
 

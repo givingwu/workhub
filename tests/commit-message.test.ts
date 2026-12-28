@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {
   checkMessage,
   commitMessage,
-} from "../apps/runner/src/commit-message.ts";
-import { publicationFor } from "../apps/runner/src/delivery.ts";
+} from "../apps/runner/src/delivery/commit-message.ts";
+import { publicationFor } from "../apps/runner/src/delivery/delivery.ts";
 
 test("delivery uses Workhub commitlint and retains scope, breaking marker and CI tag", async () => {
   const normalized = commitMessage(

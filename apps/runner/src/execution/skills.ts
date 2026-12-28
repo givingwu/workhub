@@ -4,7 +4,7 @@ import { type Attempt, type RunState, type StepDef } from "@workhub/contracts";
 import { McpConnections } from "@workhub/runtime/mcp";
 
 import { isAllowedCommand, resolveAgent } from "./agent-policy.ts";
-import { ensureApproval } from "./approval.ts";
+import { ensureApproval } from "../approval/approval.ts";
 import type { SkillPorts } from "./ports.ts";
 export async function mcpCall(
   ports: SkillPorts,

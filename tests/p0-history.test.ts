@@ -1,8 +1,8 @@
 import { incompleteRecord } from "./fixtures/record.ts";
-import type { Timeline } from "../apps/runner/src/history.ts";
+import type { Timeline } from "../apps/runner/src/reports/history.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { history } from "../apps/runner/src/history.ts";
+import { history } from "../apps/runner/src/reports/history.ts";
 import {
   frozenPlan,
   historicalPlan,

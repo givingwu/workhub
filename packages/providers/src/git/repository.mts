@@ -1,6 +1,23 @@
 import { Project, type ProjectDef } from "@workhub/contracts";
 import { digest } from "@workhub/contracts/digest";
-import type { ProcessManager } from "@workhub/runtime/process";
+interface GitProcess {
+  run(
+    owner: string,
+    argv: string[],
+    options: {
+      cwd: string;
+      timeoutMs: number;
+      signal?: AbortSignal;
+      envNames?: string[];
+    },
+  ): Promise<{
+    code: number | null;
+    error: boolean;
+    reason: string | null;
+    stdout: string;
+    stderr: string;
+  }>;
+}
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   lstatSync,
@@ -26,8 +43,8 @@ export interface Preview {
 export class Repository {
   private secret: string;
   private root: string;
-  private processes: Pick<ProcessManager, "run">;
-  constructor(root: string, processes: Pick<ProcessManager, "run">) {
+  private processes: GitProcess;
+  constructor(root: string, processes: GitProcess) {
     this.root = root;
     this.processes = processes;
     this.secret = randomUUID();

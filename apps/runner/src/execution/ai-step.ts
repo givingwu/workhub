@@ -9,7 +9,7 @@ import { currentChecks } from "@workhub/agent";
 import { type AiResult, AiRuntimeFailure } from "@workhub/runtime";
 
 import { resolveAgent } from "./agent-policy.ts";
-import { ensureApproval } from "./approval.ts";
+import { ensureApproval } from "../approval/approval.ts";
 import type { ExecutionPorts } from "./ports.ts";
 import { runSkill } from "./skills.ts";
 export async function runAiStep(

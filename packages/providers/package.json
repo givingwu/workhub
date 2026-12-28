@@ -4,14 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    ".": "./src/platform.ts",
-    "./drafts": "./src/drafts.ts",
+    ".": "./src/remote/platform.ts",
+    "./drafts": "./src/remote/drafts.ts",
     "./git": "./src/git/repository.mts",
-    "./gitlab": "./src/gitlab.ts",
-    "./gitlab-repository": "./src/git/gitlab-repository.ts"
+    "./gitlab": "./src/gitlab/gitlab.ts",
+    "./gitlab-repository": "./src/git/gitlab-repository.ts",
+    "./local": "./src/local/folders.ts"
   },
   "dependencies": {
-    "@workhub/contracts": "workspace:*",
-    "@workhub/runtime": "workspace:*"
+    "@workhub/contracts": "workspace:*"
   }
 }

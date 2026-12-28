@@ -4,7 +4,7 @@ import { type RunState } from "@workhub/contracts";
 import { assess, outcome } from "@workhub/agent/verification";
 
 import { runAiStep } from "./ai-step.ts";
-import { ensureApproval } from "./approval.ts";
+import { ensureApproval } from "../approval/approval.ts";
 import { runChecks } from "./checks.ts";
 import { decideNextStep } from "./dispatch.ts";
 import type { ExecutionPorts } from "./ports.ts";

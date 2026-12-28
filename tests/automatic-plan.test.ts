@@ -7,9 +7,9 @@ import { execFileSync } from "node:child_process";
 import {
   validateProposal,
   generatePlan,
-} from "../apps/runner/src/automatic-plan.mts";
-import { evaluate } from "../apps/runner/src/regression.mts";
-import { contracts } from "../packages/contracts/src/api.mts";
+} from "../apps/runner/src/verification/automatic-plan.mts";
+import { evaluate } from "../apps/runner/src/verification/regression.mts";
+import { contracts } from "../packages/contracts/src/api/api.mts";
 
 const files = new Map([["src/math.js", "export const add=(a,b)=>a-b"]]);
 const example = (b: number) => ({
