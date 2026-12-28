@@ -4,7 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/platform.ts",
+    "./drafts": "./src/drafts.ts",
+    "./git": "./src/git/repository.mts",
+    "./gitlab": "./src/gitlab.ts",
+    "./gitlab-repository": "./src/git/gitlab-repository.ts"
   },
   "dependencies": {
     "@workhub/contracts": "workspace:*",

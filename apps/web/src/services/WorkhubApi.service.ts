@@ -1,6 +1,6 @@
 import { hc, type InferRequestType, type InferResponseType } from "hono/client";
-import type { AppType } from "../../../server/http.mts";
-import { contracts, failure, type Action } from "@workhub/contracts/api.mts";
+import type { AppType } from "@workhub/server/api";
+import { contracts, failure, type Action } from "@workhub/contracts/api";
 
 const client = hc<AppType>("/").api;
 export type Payload<K extends Action> = InferRequestType<

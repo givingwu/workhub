@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    "./api": {
+      "types": "./src/http.mts"
+    }
   },
   "dependencies": {
     "@workhub/bots": "workspace:*",

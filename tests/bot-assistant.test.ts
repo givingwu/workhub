@@ -12,16 +12,16 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { nodeCommands } from "../packages/tools/node-commands.mts";
+import { nodeCommands } from "../packages/tools/src/node-commands.mts";
 import {
   discover,
   approvedServers,
   validExtensions,
   resolveSkills,
   bindings,
-} from "../packages/bots/discovery.ts";
-import { assist } from "../packages/bots/assistant.ts";
-import { settings, saveSettings } from "../packages/bots/capabilities.ts";
+} from "../packages/bots/src/discovery.ts";
+import { assist } from "../packages/bots/src/assistant.ts";
+import { settings, saveSettings } from "../packages/bots/src/capabilities.ts";
 
 function fixture(t: import("node:test").TestContext) {
   const root = mkdtempSync(join(tmpdir(), "workhub-bots-"));
@@ -44,7 +44,7 @@ function fixture(t: import("node:test").TestContext) {
     '#!/usr/bin/env node\nimport fs from "node:fs";fs.writeFileSync(' +
     JSON.stringify(sentinel) +
     ',"1");await import(' +
-    JSON.stringify(resolve("packages/tools/environment.mts")) +
+    JSON.stringify(resolve("packages/tools/src/environment.mts")) +
     ")";
   writeFileSync(program, src, { mode: 0o700 });
   writeFileSync(

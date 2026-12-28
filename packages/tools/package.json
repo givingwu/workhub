@@ -4,7 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    "./mcp": "./src/mcp.mts",
+    "./node-commands": "./src/node-commands.mts",
+    "./process": "./src/process.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

@@ -24,7 +24,7 @@ import {
   useParams,
   useSearch,
 } from "@tanstack/react-router";
-import { Button } from "@workhub/ui/button.tsx";
+import { Button } from "@workhub/ui";
 import {
   Bot,
   CircleDot,

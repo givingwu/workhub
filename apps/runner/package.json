@@ -4,7 +4,11 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/runner.ts",
+    "./flow": "./src/flow.ts",
+    "./metrics": "./src/metrics.ts",
+    "./transport": "./src/transport.ts",
+    "./types": "./src/run.types.ts"
   },
   "dependencies": {
     "@commitlint/config-conventional": "21.3.0",

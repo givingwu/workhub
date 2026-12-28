@@ -1,6 +1,6 @@
 import { incompleteRecord } from "./fixtures/record.ts";
-import type { RunView } from "../apps/runner/acceptance.ts";
-import type { Delivery, StoredRun } from "../apps/runner/run.types.ts";
+import type { RunView } from "../apps/runner/src/acceptance.ts";
+import type { Delivery, StoredRun } from "../apps/runner/src/run.types.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -17,14 +17,14 @@ import { join } from "node:path";
 import {
   reportVersion,
   readVisualReport,
-} from "../apps/runner/visual-report.ts";
+} from "../apps/runner/src/visual-report.ts";
 import {
   archiveRoot,
   archiveReport,
   renderReport,
-} from "../apps/runner/visual-report.ts";
-import { extractScreenshot } from "../apps/runner/screenshot.mts";
-import { FlowService } from "../apps/runner/flow.ts";
+} from "../apps/runner/src/visual-report.ts";
+import { extractScreenshot } from "../apps/runner/src/screenshot.mts";
+import { FlowService } from "../apps/runner/src/flow.ts";
 
 test("visual attachments are optional, bounded and confined to run files", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "wh-report-"));

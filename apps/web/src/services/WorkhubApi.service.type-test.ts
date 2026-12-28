@@ -1,5 +1,5 @@
 import { rpc, type Payload, type Result } from "./WorkhubApi.service";
-import type { Input, Output, Action } from "@workhub/contracts/api.mts";
+import type { Input, Output, Action } from "@workhub/contracts/api";
 import { issueOptions, type Api } from "./Workspace.service";
 import type { QueryClient } from "@tanstack/react-query";
 

@@ -1,9 +1,12 @@
 import { incompleteRecord } from "./fixtures/record.ts";
-import type { Timeline } from "../apps/runner/history.ts";
+import type { Timeline } from "../apps/runner/src/history.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { history } from "../apps/runner/history.ts";
-import { frozenPlan, historicalPlan } from "../packages/bots/capabilities.ts";
+import { history } from "../apps/runner/src/history.ts";
+import {
+  frozenPlan,
+  historicalPlan,
+} from "../packages/bots/src/capabilities.ts";
 
 test("missing history is unknown, not inferred from current runtime or configured integrations", () => {
   const workflow = {

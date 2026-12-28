@@ -4,8 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*",
-    ".": "./orchestrator.mts"
+    ".": "./src/orchestrator.mts"
   },
   "dependencies": {
     "@workhub/bots": "workspace:*",

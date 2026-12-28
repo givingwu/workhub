@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/ai.mts",
+    "./qoder": "./src/qoder.mts"
   },
   "dependencies": {
     "@workhub/contracts": "workspace:*",

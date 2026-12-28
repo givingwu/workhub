@@ -4,7 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/verification.mts",
+    "./test-reports": "./src/test-reports.mts"
   },
   "dependencies": {
     "@workhub/contracts": "workspace:*",

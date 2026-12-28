@@ -4,7 +4,15 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/capabilities.ts",
+    "./assistant": "./src/assistant.ts",
+    "./bot-tools": "./src/bot-tools.mts",
+    "./browser-plan": "./src/browser-plan.mts",
+    "./compiler": "./src/compiler.mts",
+    "./discovery": "./src/discovery.ts",
+    "./roster": "./src/roster.ts",
+    "./structured": "./src/structured.mts",
+    "./workflow": "./src/workflow.mts"
   },
   "dependencies": {
     "@workhub/contracts": "workspace:*",

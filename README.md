@@ -42,7 +42,7 @@ New runs automatically archive acceptance reports, including screenshots emitted
 
 ## Explore the code
 
-- [Web app](apps/web) · [HTTP API](apps/server/http.mts) · [Runner](apps/runner) · [Agent dispatch](packages/flowagent/orchestrator.mts)
+- [Web app](apps/web) · [HTTP API](apps/server/src/http.mts) · [Runner](apps/runner) · [Agent dispatch](packages/flowagent/src/orchestrator.mts)
 - [Contributing](CONTRIBUTING.md) · [Product notes in Chinese](docs/PRD-v0.4.md) · [Runner design](docs/runner.md)
 - [Flowtory source snapshot](https://github.com/givingwu/flowtory-snapshot) and [what changed here](vendor/flowtory/ORIGIN.md)
 - [vue-mfe](https://github.com/givingwu/vue-mfe) and its [example regression check](examples/vue-mfe-8/check.cjs)

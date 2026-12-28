@@ -1,12 +1,12 @@
 import { incompleteRecord } from "./fixtures/record.ts";
-import type { RunView } from "../apps/runner/acceptance.ts";
+import type { RunView } from "../apps/runner/src/acceptance.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { configuration } from "../packages/bots/workflow.mts";
-import { evidenceMetrics } from "../apps/runner/metrics.ts";
+import { configuration } from "../packages/bots/src/workflow.mts";
+import { evidenceMetrics } from "../apps/runner/src/metrics.ts";
 
 test("a trusted Vue project derives checks from issue tasks without inheriting write permissions", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "wh-ui-"));

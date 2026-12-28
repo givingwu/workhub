@@ -4,7 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/contracts.mts",
+    "./acceptance": "./src/acceptance.mts",
+    "./api": "./src/api.mts",
+    "./browser": "./src/browser.mts",
+    "./delivery": "./src/delivery.mts",
+    "./digest": "./src/digest.mts",
+    "./errors": "./src/errors.ts",
+    "./project-scripts": "./src/project-scripts.mts",
+    "./tools": "./src/tools.mts",
+    "./verification": "./src/verification.mts"
   },
   "dependencies": {
     "zod": "^4.6.7"

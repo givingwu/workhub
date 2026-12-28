@@ -7,9 +7,13 @@ import assert from "node:assert/strict";
 mkdirSync("outputs/access", { recursive: true });
 const port = String(30000 + Math.floor(Math.random() * 6000)),
   url = "http://127.0.0.1:" + port;
-const server = spawn(process.execPath, ["apps/server/index.mts", "--demo"], {
-  env: { ...process.env, PORT: port },
-});
+const server = spawn(
+  process.execPath,
+  ["apps/server/src/index.mts", "--demo"],
+  {
+    env: { ...process.env, PORT: port },
+  },
+);
 server.stderr.pipe(process.stderr);
 await once(server.stdout, "data");
 const browser = await chromium.launch(),
