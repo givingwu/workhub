@@ -88,7 +88,13 @@ try {
       !(await p.locator("body").innerText()).includes("automation: fixture"),
     );
     await snap("after");
-    await project(40).scrollIntoViewIfNeeded();
+    const sidebar = p.locator("aside");
+    assert.equal(
+      await sidebar.getByText("更多项目", { exact: true }).count(),
+      0,
+    );
+    await project(1).scrollIntoViewIfNeeded();
+    await p.setViewportSize({ width: 1400, height: 2200 });
     await p.getByRole("alert").filter({ hasText: "无法加载项目" }).waitFor();
     await snap("error");
     await p
@@ -96,6 +102,9 @@ try {
       .getByRole("button", { name: "重试", exact: true })
       .click();
     await project(43).waitFor();
+    await p.setViewportSize({ width: 1400, height: 2400 });
+    await snap("last-page");
+    await p.setViewportSize({ width: 1400, height: 960 });
     assert.deepEqual(pages, [1, 2, 3, 3]);
     assert.equal(await p.getByText("更多项目", { exact: true }).count(), 0);
     await p.getByText("查看源码", { exact: true }).click();

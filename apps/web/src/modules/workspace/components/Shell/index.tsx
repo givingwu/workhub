@@ -31,6 +31,7 @@ import { Button } from "@workhub/ui/button.tsx";
 import {
   startTransition,
   useDeferredValue,
+  useCallback,
   useState,
   useMemo,
   useEffect,
@@ -217,10 +218,24 @@ function Shell({
   const loading = projectQuery.isFetching;
   const more = projectQuery.hasNextPage;
   const projectError = projectQuery.error?.message;
-  const moreProjects = () => {
-    if (!loading && more)
-      void projectQuery.fetchNextPage({ cancelRefetch: false });
-  };
+  const { fetchNextPage } = projectQuery;
+  const moreProjects = useCallback(() => {
+    if (!loading && more) void fetchNextPage({ cancelRefetch: false });
+  }, [fetchNextPage, loading, more]);
+  const observeProjectEnd = useCallback(
+    (end: HTMLDivElement | null) => {
+      if (!end) return;
+      const observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) moreProjects();
+        },
+        { root: end.parentElement, rootMargin: "0px 0px 96px" },
+      );
+      observer.observe(end);
+      return () => observer.disconnect();
+    },
+    [moreProjects],
+  );
   function refreshWorkspace() {
     void queries.invalidateQueries({ queryKey: ["states", owner] });
     void projectQuery.refetch();
@@ -529,18 +544,7 @@ function Shell({
               <ProviderLogo gh={gh} />
               {account.provider}
             </button>
-            <div
-              className="overflow-y-auto grow"
-              onScroll={({ currentTarget: list }) => {
-                if (
-                  !fold &&
-                  !projectError &&
-                  list.scrollTop > 0 &&
-                  list.scrollHeight - list.scrollTop - list.clientHeight < 96
-                )
-                  moreProjects();
-              }}
-            >
+            <div className="overflow-y-auto grow">
               {!fold && (
                 <>
                   {projects
@@ -575,15 +579,16 @@ function Shell({
                   {projectQuery.isFetchingNextPage && (
                     <Skeleton kind="project" />
                   )}
-                  {more && !loading && (
-                    <button
-                      className="nav"
-                      disabled={loading}
-                      onClick={moreProjects}
-                    >
-                      {projectQuery.isFetchNextPageError
-                        ? t("重试", "Retry")
-                        : t("更多项目", "More projects")}
+                  {more && !loading && !projectQuery.isError && (
+                    <div
+                      ref={observeProjectEnd}
+                      aria-hidden="true"
+                      className="h-px"
+                    />
+                  )}
+                  {projectQuery.isFetchNextPageError && !loading && (
+                    <button className="nav" onClick={moreProjects}>
+                      {t("重试", "Retry")}
                     </button>
                   )}
                 </>
