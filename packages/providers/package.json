@@ -12,6 +12,6 @@
   },
   "dependencies": {
     "@workhub/contracts": "workspace:*",
-    "@workhub/tools": "workspace:*"
+    "@workhub/runtime": "workspace:*"
   }
 }

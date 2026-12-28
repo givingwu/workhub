@@ -1,4 +1,4 @@
-import { nodeCommands } from "../packages/tools/src/node-commands.mts";
+import { nodeCommands } from "../packages/runtime/src/tools/node-commands.mts";
 import { contracts } from "../packages/contracts/src/api.mts";
 import {
   settings,

@@ -1,28 +1,9 @@
-import type { ExecutionAgent, McpDef } from "@workhub/contracts";
-import { type BotToolName } from "@workhub/contracts/tools";
-import type { ToolCommands } from "@workhub/tools/node-commands";
+import type { RuntimeInput } from "../types.ts";
+import type { ToolCommands } from "../tools/node-commands.mts";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-export interface AiInput {
-  runId: string;
-  attemptId: string;
-  cwd: string;
-  attemptDir: string;
-  prompt: string;
-  agent: ExecutionAgent;
-  gatewayTools?: BotToolName[];
-  write: boolean;
-  writeFiles?: string[];
-  commands: string[][];
-  servers: McpDef[];
-  artifactRoot?: string;
-  artifacts?: { id: string; relativePath: string; digest: string }[];
-  signal: AbortSignal;
-  schema?: unknown;
-  onEvent: (type: string, message: string, payload?: unknown) => void;
-}
 type CommandInput = Pick<
-  AiInput,
+  RuntimeInput,
   "agent" | "attemptDir" | "cwd" | "write" | "writeFiles" | "schema"
 >;
 type Gateway = ReturnType<ToolCommands["gateway"]>;

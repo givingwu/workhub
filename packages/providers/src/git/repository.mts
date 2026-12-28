@@ -1,6 +1,6 @@
 import { Project, type ProjectDef } from "@workhub/contracts";
 import { digest } from "@workhub/contracts/digest";
-import type { ProcessManager } from "@workhub/tools/process";
+import type { ProcessManager } from "@workhub/runtime/process";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   lstatSync,

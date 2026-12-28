@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { nodeCommands } from "../packages/tools/src/node-commands.mts";
+import { nodeCommands } from "../packages/runtime/src/tools/node-commands.mts";
 import {
   discover,
   approvedServers,
@@ -47,7 +47,7 @@ function fixture(t: import("node:test").TestContext) {
     '#!/usr/bin/env node\nimport fs from "node:fs";fs.writeFileSync(' +
     JSON.stringify(sentinel) +
     ',"1");await import(' +
-    JSON.stringify(resolve("packages/tools/src/environment.mts")) +
+    JSON.stringify(resolve("packages/runtime/src/tools/environment.mts")) +
     ")";
   writeFileSync(program, src, { mode: 0o700 });
   writeFileSync(

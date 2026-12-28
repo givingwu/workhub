@@ -1,4 +1,5 @@
-import { qoder } from "@workhub/runtimes/qoder";
+import { assist, assistantSchema } from "@workhub/agent/bots";
+import { generateStructured, inspectRuntime } from "@workhub/runtime";
 import { instanceGitOptions } from "@workhub/providers/gitlab-repository";
 import { glabEnv } from "@workhub/providers/gitlab";
 import { exec, check, PublicError, Platform } from "@workhub/providers";
@@ -36,6 +37,12 @@ export function verifyGitTarget(host: string, repo: string, target: string) {
     "GIT",
   );
 }
+export function assistBot(
+  input: Parameters<typeof assist>[0],
+  signal?: AbortSignal,
+) {
+  return assist(input, signal, generateStructured.bind(null, assistantSchema));
+}
 export class LocalRunner {
   id = "local";
   readonly root: string;
@@ -50,26 +57,7 @@ export class LocalRunner {
     return new Platform(provider, hostName);
   }
   async inspect(kind = "codex") {
-    if (kind === "qoder") return qoder.inspect();
-    if (kind === "claude") {
-      const version = await exec("claude", ["--version"])
-        .then((s) => s.trim())
-        .catch(() => "");
-      if (!version) return { version, reason: "CLAUDE_MISSING" };
-      return exec("claude", ["auth", "status"])
-        .then(() => ({ version, reason: null }))
-        .catch(() => ({ version, reason: "CLAUDE_LOGIN" }));
-    }
-    const version = await exec("codex", ["--version"])
-      .then((v) => v.trim())
-      .catch(() => "");
-    if (!version) return { version, reason: "CODEX_MISSING" };
-    try {
-      await exec("codex", ["login", "status"]);
-      return { version, reason: null };
-    } catch {
-      return { version, reason: "CODEX_LOGIN" };
-    }
+    return inspectRuntime(kind, exec);
   }
   async runtime() {
     const info = await this.inspect();

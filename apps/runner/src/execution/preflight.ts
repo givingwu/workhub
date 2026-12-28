@@ -1,5 +1,5 @@
 import { approvedServers } from "@workhub/agent/bots";
-import { type ToolCommands } from "@workhub/tools/node-commands";
+import { type ToolCommands } from "@workhub/runtime/node-commands";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -17,7 +17,7 @@ import { Environment, type EnvironmentDef } from "@workhub/contracts/delivery";
 import { digest } from "@workhub/contracts/digest";
 import type { Storage } from "@workhub/database/store";
 import type { Repository } from "@workhub/providers/git";
-import type { McpConnections } from "@workhub/tools/mcp";
+import type { McpConnections } from "@workhub/runtime/mcp";
 
 export function createPreflight(
   storage: Pick<

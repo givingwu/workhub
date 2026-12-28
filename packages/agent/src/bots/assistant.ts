@@ -1,7 +1,7 @@
 import type { Input, Output } from "@workhub/contracts/api";
 import { Agent } from "@workhub/contracts";
 import { PublicError } from "@workhub/contracts/errors";
-import { generateStructured } from "./structured.mts";
+
 import { z } from "zod";
 import { discover, sensitive, validExtensions } from "./discovery.ts";
 import { check } from "@workhub/contracts/errors";
@@ -15,7 +15,7 @@ const result = z.object({
     )
     .max(5),
 });
-const schema = {
+export const assistantSchema = {
   type: "object",
   additionalProperties: false,
   properties: {
@@ -34,8 +34,12 @@ const schema = {
 };
 export async function assist(
   { mode, lang, ...bot }: Omit<Input<"assist">, "owner">,
-  signal?: AbortSignal,
-  model = generateStructured.bind(null, schema),
+  signal: AbortSignal | undefined,
+  model: (
+    runtime: string,
+    prompt: string,
+    signal?: AbortSignal,
+  ) => Promise<unknown>,
 ) {
   check(
     ["codex", "claude"].includes(bot.runtime) &&

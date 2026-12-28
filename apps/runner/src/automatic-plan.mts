@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
-import { generateStructured } from "@workhub/agent/bots";
+import { generateStructured } from "@workhub/runtime";
 import { PlannedCheck } from "@workhub/contracts";
 import { check, PublicError } from "@workhub/contracts/errors";
 import { evaluate, scenario, sourcePath } from "./regression.mts";

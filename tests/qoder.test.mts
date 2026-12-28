@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { QoderRuntime } from "../packages/runtimes/src/qoder.mts";
+import { QoderRuntime } from "../packages/runtime/src/cloud/qoder.mts";
 function fixture() {
   const controller = new AbortController();
   const calls: string[] = [];

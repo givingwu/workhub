@@ -6,7 +6,7 @@ import { scopedTools, usesReactTools } from "@workhub/agent/bots";
 import { type Attempt, type RunState, type StepDef } from "@workhub/contracts";
 import { ReviewSchema, reviewSchemaFor } from "@workhub/contracts/verification";
 import { currentChecks } from "@workhub/agent";
-import { type AiResult, AiRuntimeFailure } from "@workhub/runtimes";
+import { type AiResult, AiRuntimeFailure } from "@workhub/runtime";
 
 import { resolveAgent } from "./agent-policy.ts";
 import { ensureApproval } from "./approval.ts";

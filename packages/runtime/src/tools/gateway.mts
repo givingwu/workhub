@@ -13,8 +13,8 @@ import {
 } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { z } from "zod";
-import { McpConnections } from "./mcp.mts";
-import { ProcessManager } from "./process.mts";
+import { McpConnections } from "../mcp/mcp.mts";
+import { ProcessManager } from "../local/process.mts";
 
 interface Config {
   enabledTools?: string[];

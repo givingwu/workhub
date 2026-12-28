@@ -1,56 +1,47 @@
-import { BotTool } from "@workhub/contracts/tools";
-import type { ToolCommands } from "@workhub/tools/node-commands";
-import type { ProcessLog, ProcessManager } from "@workhub/tools/process";
+import { claudeArgs, codexArgs } from "./cli-arguments.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type AiInput, claudeArgs, codexArgs } from "./cli-arguments.ts";
-import { qoder } from "./qoder.mts";
-export interface AiResult {
-  processLog?: ProcessLog;
-  text: string;
-  raw: string;
-  calls: unknown[];
-}
-export class AiRuntimeFailure extends Error {
-  readonly partial: AiResult;
-  constructor(message: string, partial: AiResult) {
-    super(message);
-    this.name = "AiRuntimeFailure";
-    this.partial = partial;
+import type { ToolCommands } from "../tools/node-commands.mts";
+import { BotTool } from "@workhub/contracts/tools";
+import type { ProcessManager } from "./process.mts";
+import {
+  AiRuntimeFailure,
+  type Runtime,
+  type AiResult,
+  type RuntimeInput,
+} from "../types.ts";
+export type Probe = (file: string, args: string[]) => Promise<string>;
+export async function inspectCli(kind: "claude" | "codex", exec: Probe) {
+  if (kind === "claude") {
+    const version = await exec("claude", ["--version"])
+      .then((s) => s.trim())
+      .catch(() => "");
+    if (!version) return { version, reason: "CLAUDE_MISSING" };
+    return exec("claude", ["auth", "status"])
+      .then(() => ({ version, reason: null }))
+      .catch(() => ({ version, reason: "CLAUDE_LOGIN" }));
+  }
+  const version = await exec("codex", ["--version"])
+    .then((v) => v.trim())
+    .catch(() => "");
+  if (!version) return { version, reason: "CODEX_MISSING" };
+  try {
+    await exec("codex", ["login", "status"]);
+    return { version, reason: null };
+  } catch {
+    return { version, reason: "CODEX_LOGIN" };
   }
 }
-export class AiAdapter {
+export class LocalCli implements Runtime {
   private process: ProcessManager;
   private commands: ToolCommands;
   constructor(process: ProcessManager, commands: ToolCommands) {
     this.commands = commands;
     this.process = process;
   }
-  async run(input: AiInput): Promise<AiResult> {
-    const { agent } = input;
-    if (agent.runtime === "qoder") {
-      if (
-        agent.id !== "main-agent" ||
-        input.write ||
-        !agent.cloudTarget ||
-        input.gatewayTools?.length !== 0 ||
-        input.commands.length ||
-        input.servers.length ||
-        agent.mcpBindings.length ||
-        agent.tools.length ||
-        agent.skills.length ||
-        input.artifacts?.length
-      )
-        throw Error("QODER_POLICY");
-      return qoder.run(
-        input.prompt,
-        agent.cloudTarget,
-        AbortSignal.any([
-          input.signal,
-          AbortSignal.timeout(agent.timeout * 60000),
-        ]),
-      );
-    }
+  async run(input: RuntimeInput): Promise<AiResult> {
+    if (input.agent.runtime !== "codex" && input.agent.runtime !== "claude")
+      throw Error("Unsupported local runtime");
     mkdirSync(input.attemptDir, { recursive: true, mode: 0o700 });
     const trace = join(input.attemptDir, "calls.jsonl"),
       configPath = join(input.attemptDir, "capabilities.json");

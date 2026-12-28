@@ -1,13 +1,16 @@
-import { nodeCommands, type ToolCommands } from "@workhub/tools/node-commands";
+import {
+  nodeCommands,
+  type ToolCommands,
+} from "@workhub/runtime/node-commands";
 
 import { z } from "zod";
 
 import { type RunState, terminals } from "@workhub/contracts";
 import type { Storage } from "@workhub/database/store";
 import { Repository } from "@workhub/providers/git";
-import { AiAdapter } from "@workhub/runtimes";
-import { McpConnections } from "@workhub/tools/mcp";
-import { ProcessManager } from "@workhub/tools/process";
+import { AiAdapter } from "@workhub/runtime";
+import { McpConnections } from "@workhub/runtime/mcp";
+import { ProcessManager } from "@workhub/runtime/process";
 import { assess, outcome } from "@workhub/agent/verification";
 
 import { executeRun } from "./execution/execute.ts";

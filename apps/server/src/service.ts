@@ -1,4 +1,3 @@
-import { assist } from "@workhub/agent/bots";
 import { discover } from "@workhub/agent/bots";
 import { digest } from "@workhub/agent/workflow";
 import type { Action, Input } from "@workhub/contracts/api";
@@ -7,7 +6,7 @@ import { check, parseLink } from "@workhub/providers";
 import { FlowService, active } from "@workhub/runner/flow";
 import { evidenceMetrics } from "@workhub/runner/metrics";
 import type { Account } from "@workhub/runner/types";
-import { LocalRunner } from "@workhub/runner";
+import { LocalRunner, assistBot } from "@workhub/runner";
 import { localTransport, runnerClient } from "@workhub/runner/transport";
 import { Demo, DemoStore } from "./demo.ts";
 import { loadProfile } from "./profile.ts";
@@ -165,7 +164,7 @@ export function createDispatch(
     if (action === "assist") {
       check(!demo, "BOT_MODEL");
       const { owner: _owner, ...input } = b;
-      return assist(input, signal);
+      return assistBot(input, signal);
     }
     if (
       action === "session" ||

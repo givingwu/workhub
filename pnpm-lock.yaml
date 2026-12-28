@@ -245,12 +245,9 @@ importers:
       '@workhub/providers':
         specifier: workspace:*
         version: link:../../packages/providers
-      '@workhub/runtimes':
+      '@workhub/runtime':
         specifier: workspace:*
-        version: link:../../packages/runtimes
-      '@workhub/tools':
-        specifier: workspace:*
-        version: link:../../packages/tools
+        version: link:../../packages/runtime
       path-to-regexp:
         specifier: 3.3.0
         version: 3.3.0
@@ -393,20 +390,11 @@ importers:
       '@workhub/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@workhub/tools':
+      '@workhub/runtime':
         specifier: workspace:*
-        version: link:../tools
+        version: link:../runtime
 
-  packages/runtimes:
-    dependencies:
-      '@workhub/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@workhub/tools':
-        specifier: workspace:*
-        version: link:../tools
-
-  packages/tools:
+  packages/runtime:
     dependencies:
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2

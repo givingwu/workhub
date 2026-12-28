@@ -1,7 +1,7 @@
 import type { Repository } from "@workhub/providers/git";
-import type { AiAdapter } from "@workhub/runtimes";
-import type { McpConnections } from "@workhub/tools/mcp";
-import type { ProcessManager } from "@workhub/tools/process";
+import type { AiAdapter } from "@workhub/runtime";
+import type { McpConnections } from "@workhub/runtime/mcp";
+import type { ProcessManager } from "@workhub/runtime/process";
 import type { RunJournal } from "./journal.ts";
 
 export interface ApprovalPorts {

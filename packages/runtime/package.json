@@ -1,12 +1,13 @@
 {
-  "name": "@workhub/tools",
+  "name": "@workhub/runtime",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./mcp": "./src/mcp.mts",
-    "./node-commands": "./src/node-commands.mts",
-    "./process": "./src/process.mts"
+    ".": "./src/index.ts",
+    "./process": "./src/local/process.mts",
+    "./mcp": "./src/mcp/mcp.mts",
+    "./node-commands": "./src/tools/node-commands.mts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
