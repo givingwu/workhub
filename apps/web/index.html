@@ -4,9 +4,79 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Workhub</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon-light.svg" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/favicon-dark.svg"
+      media="(prefers-color-scheme: dark)"
+    />
+    <style>
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        gap: 18px;
+        background: #fafafa;
+        color: #171717;
+        font:
+          600 22px system-ui,
+          sans-serif;
+      }
+      #boot > span {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      #boot img {
+        display: block;
+      }
+      #boot::after {
+        content: "";
+        height: 3px;
+        border-radius: 3px;
+        background:
+          linear-gradient(currentColor 0 0) no-repeat left center / 38% 100%,
+          #8883;
+      }
+      @media (prefers-color-scheme: dark) {
+        #boot {
+          background: #101010;
+          color: #f5f5f5;
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #boot::after {
+          animation: workhub-load 1s ease-in-out infinite alternate;
+        }
+      }
+      @keyframes workhub-load {
+        to {
+          background-position: right center;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot" role="status" aria-label="Workhub 正在加载">
+        <span
+          ><picture>
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcset="/favicon-dark.svg"
+            />
+            <img
+              src="/favicon-light.svg"
+              width="36"
+              height="36"
+              alt=""
+            /> </picture
+          >Workhub</span
+        >
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

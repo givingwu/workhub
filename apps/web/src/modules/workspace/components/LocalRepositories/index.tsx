@@ -1,3 +1,4 @@
+import { Skeleton } from "@/components/Skeleton";
 import type { T } from "@/models/Workspace.model";
 import { GitBranch, RefreshCw } from "lucide-react";
 import type { Project } from "../../models/Project.model";
@@ -32,7 +33,9 @@ export default function LocalRepositories({
       <div className="row flex-wrap">
         <h1>{t("本地仓库", "Local repositories")}</h1>
         <button className="btn ml-auto" disabled={loading} onClick={refresh}>
-          <RefreshCw />
+          <RefreshCw
+            className={loading ? "motion-safe:animate-spin" : undefined}
+          />
           {t("重新扫描", "Rescan")}
         </button>
       </div>
@@ -46,7 +49,8 @@ export default function LocalRepositories({
           {t("全部仓库", "All repositories")}
         </button>
       )}
-      {!matches.length && !loading && (
+      {loading && !items.length && <Skeleton kind="list" />}
+      {!matches.length && (!loading || !!items.length) && (
         <p>{t("没有找到匹配的 Git 仓库", "No matching Git repositories")}</p>
       )}
       {!!matches.length && (

@@ -32,6 +32,7 @@ import {
   Globe,
   Inbox,
   Link2,
+  LoaderCircle,
   Moon,
   PanelLeft,
   Search,
@@ -123,11 +124,10 @@ function Shell({
   const home = (view = "", repo = "") =>
     go({ view, repo, issue: "", run: "", tab: "", start: "", from: "" });
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", dark);
     document.documentElement.lang = en ? "en" : "zh";
 
     localStorage.lang = en ? "en" : "zh";
-  }, [dark, en]);
+  }, [en]);
   useEffect(() => {
     const width = matchMedia("(min-width: 900px)");
     const resize = () => setShow(width.matches);
@@ -297,8 +297,19 @@ function Shell({
       remember,
       moreProjects,
       reload: () => {
-        void queries.invalidateQueries({ queryKey: ["list", owner] });
-        refreshWorkspace();
+        if (view !== "attention") {
+          void queries.invalidateQueries({
+            queryKey: repo ? ["list", owner, { repo }] : ["list", owner],
+          });
+          if (!repo) void projectQuery.refetch();
+        } else {
+          void queries.invalidateQueries({
+            queryKey: ["issue", owner],
+            refetchType: "none",
+          });
+        }
+        void queries.invalidateQueries({ queryKey: ["states", owner] });
+        reload((value) => value + 1);
       },
     },
     preferences: {
@@ -328,7 +339,8 @@ function Shell({
       q,
       go,
       owner: signedIn.owner,
-      changed: refreshWorkspace,
+      changed: () =>
+        void queries.invalidateQueries({ queryKey: ["states", owner] }),
       demo: signedIn.demo,
     },
   };
@@ -348,7 +360,7 @@ function Shell({
           nav,
         }}
         all={q.has("all")}
-        attentionCount={todo.length}
+        attentionCount={statesPending ? undefined : todo.length}
         close={() => setShow(false)}
       />
       <main className="flex-1 min-w-0">
@@ -381,7 +393,11 @@ function Shell({
               else home("board", repo);
             }}
           >
-            <Search />
+            {resolving ? (
+              <LoaderCircle className="motion-safe:animate-spin" />
+            ) : (
+              <Search />
+            )}
             <input
               aria-label="Search or paste URL"
               ref={input}
@@ -410,11 +426,7 @@ function Shell({
         </header>
         <div className="p-4 md:px-6 md:py-5 space-y-4 [overflow-wrap:anywhere]">
           {alert}
-          {(resolving ||
-            busy ||
-            (statesPending && view === "board" && !number)) && (
-            <Skeleton kind="line" />
-          )}
+
           {projectError && (
             <div role="alert" className="panel text-bad">
               {t("无法加载项目", "Projects unavailable")} ·{" "}
@@ -451,7 +463,7 @@ function Shell({
                 ((activity || view === "attention") &&
                   stateError &&
                   !states.length)) ? null : local && view !== "settings" ? (
-              projectError ? null : (
+              projectError && !projects.length ? null : (
                 <LocalRepositories
                   items={Array.from(projectMap.values())}
                   projectLabel={projectLabel}

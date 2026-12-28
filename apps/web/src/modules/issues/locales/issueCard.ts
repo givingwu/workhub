@@ -1,8 +1,6 @@
 import type { T } from "@/models/Workspace.model";
 export function issueCardMessages(t: T) {
   return {
-    expand: t("展开全部标签", "Show all labels"),
-    collapse: t("收起标签", "Show fewer labels"),
     comments: t("评论", "Comments"),
     unassigned: t("未指派", "Unassigned"),
     review: t("处理审批", "Review"),

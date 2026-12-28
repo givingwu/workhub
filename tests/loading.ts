@@ -34,11 +34,54 @@ try {
   };
   const fail = async (action: string) =>
     p.route("**/api/" + action, (r) => r.abort(), { times: 1 });
+  const scripts = Promise.withResolvers<void>();
+  await p.route(
+    "**/assets/index-*.js",
+    async (route) => {
+      await scripts.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  await p.emulateMedia({ colorScheme: "dark", reducedMotion: "no-preference" });
+  const loading = p.goto(origin);
+  const splash = p.locator("#boot");
+  await splash.waitFor();
+  const animation = () =>
+    splash.evaluate((el) => getComputedStyle(el, "::after").animationName);
+  assert.equal(await animation(), "workhub-load");
+  assert.ok(
+    await splash.locator("img").evaluate(async (img) => {
+      if (!(img instanceof HTMLImageElement)) return false;
+      await img.decode();
+      return img.currentSrc.endsWith("/favicon-dark.svg");
+    }),
+  );
+  await shot("static-dark");
+  await p.emulateMedia({ reducedMotion: "reduce", colorScheme: "dark" });
+  assert.equal(await animation(), "none");
   const boot = await hold("session");
-  await p.goto(origin);
+  scripts.resolve();
+  await loading;
+  await splash.waitFor({ state: "detached" });
+  const icon = (mode: string) =>
+    p
+      .locator('link[rel="icon"][href="/favicon-' + mode + '.svg"]')
+      .waitFor({ state: "attached" });
+  await icon("dark");
+  await p.emulateMedia({
+    colorScheme: "light",
+    reducedMotion: "no-preference",
+  });
+  await icon("light");
   await p.locator("[data-skeleton=board]").waitFor();
   await shot("boot");
   boot();
+  const theme = p.getByRole("button", { name: "切换主题" });
+  await theme.click();
+  await icon("dark");
+  await theme.click();
+  await icon("light");
   await fail("projects");
   await button("连接 GitHub").click();
   await p.getByRole("alert").filter({ hasText: "无法加载项目" }).waitFor();
@@ -50,12 +93,62 @@ try {
   await p.locator("article").nth(11).waitFor();
   await p.goto(origin + "/#/?repo=sample%2Fpayments-web");
   await p.getByText("刷新后保留所选币种", { exact: true }).waitFor();
+  const card = p.getByText("刷新后保留所选币种", { exact: true });
+  const initialTop = (await card.boundingBox())?.y;
+  const releaseList = await hold("list");
+  const listRequest = p.waitForRequest("**/api/list");
+  const projects: string[] = [];
+  p.on("request", (req) => {
+    if (req.url().endsWith("/api/projects")) projects.push(req.url());
+  });
+  await button("刷新").click();
+  await listRequest;
+  await p.locator("footer button:disabled").waitFor();
+  assert.equal((await card.boundingBox())?.y, initialTop);
+  assert.equal(
+    await p.locator("main [data-skeleton],main [role=status]").count(),
+    0,
+  );
+  assert.equal(projects.length, 0);
+  releaseList();
+  await p.locator("footer button:enabled").waitFor();
   await fail("list");
   await button("刷新").click();
   await p.getByRole("alert").filter({ hasText: "保留上次结果" }).waitFor();
   await shot("refresh");
   await button("重试").click();
   await p.getByRole("alert").waitFor({ state: "detached" });
+  const longLabel = "NeedsReviewLongLabel".repeat(3);
+  await p.route(
+    "**/api/list",
+    async (route) => {
+      const response = await route.fetch();
+      const data = await response.json();
+      data.issues[0].labels = ["bug", "UI", "P1", longLabel].map((name) => ({
+        name,
+        color: "#0579ce",
+      }));
+      await route.fulfill({ response, json: data });
+    },
+    { times: 1 },
+  );
+  await button("刷新").click();
+  await p.setViewportSize({ width: 390, height: 844 });
+  const label = p.getByText(longLabel, { exact: true });
+  await label.waitFor();
+  await label.scrollIntoViewIfNeeded();
+  assert.ok(
+    await label.evaluate(
+      (el) =>
+        el.scrollWidth <= el.clientWidth &&
+        document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  const position = await label.boundingBox();
+  assert.ok(position);
+  await p.mouse.click(position.x + 8, position.y + 5);
+  await p.waitForURL("**/#/issues/**");
+  await p.setViewportSize({ width: 1280, height: 900 });
   const pend = await hold("list");
   await p.goto(origin + "/#/?repo=sample%2Fpayments-web&all=1");
   await p.locator("[data-skeleton=board]").waitFor();

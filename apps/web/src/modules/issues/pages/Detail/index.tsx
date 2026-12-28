@@ -1,4 +1,3 @@
-import { Skeleton } from "@/components/Skeleton";
 import type { Go } from "@/contexts/Workspace.context";
 import { message, status } from "@/locales/workspace";
 import {
@@ -116,7 +115,7 @@ export default function Detail({
           {t("返回", "Back")}
         </button>
       )}
-      {retrying && !!data && !loadError && <Skeleton kind="line" />}
+
       <IssueStatus
         t={t}
         overview={tab === "overview"}

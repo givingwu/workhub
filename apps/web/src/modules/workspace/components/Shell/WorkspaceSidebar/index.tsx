@@ -24,7 +24,7 @@ type Props = {
   changeAccount: (key?: string) => Promise<void>;
   close: () => void;
   projectList: ReturnType<typeof useProjects>;
-  attentionCount: number;
+  attentionCount: number | undefined;
   nav: readonly (readonly [string, string, typeof Bot])[];
 };
 export function WorkspaceSidebar({
@@ -86,6 +86,11 @@ export function WorkspaceSidebar({
     >
       <Icon />
       {label}
+      {id === "attention" && attentionCount === undefined && (
+        <span className="ml-auto w-5">
+          <Skeleton kind="line" />
+        </span>
+      )}
       {id === "attention" && !!attentionCount && (
         <span className="ml-auto px-2 py-0.5 rounded-md bg-line/70 text-xs">
           {attentionCount}

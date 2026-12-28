@@ -124,102 +124,104 @@ export function ExtensionPicker({
                 void catalog.refetch();
               }}
             >
-              <RefreshCw />
+              <RefreshCw
+                className={
+                  catalog.isFetching ? "motion-safe:animate-spin" : undefined
+                }
+              />
               {t("刷新", "Refresh")}
             </button>
           </div>
-          {catalog.isFetching ? (
-            <Skeleton kind="line" />
-          ) : catalog.isError ? (
+          {catalog.isFetching && !catalog.data && <Skeleton kind="line" />}
+          {catalog.isError && (
             <div role="alert">
               {t(
                 "读取失败，请检查全局配置后刷新。",
                 "Check global configuration and refresh.",
               )}
             </div>
-          ) : (
-            catalog.data && (
-              <>
-                {(["skills", "mcp"] as const).map((field) =>
-                  missing(field).map((id) => (
-                    <div key={id} className="text-bad">
-                      {toggle(field, id, id)}
-                      {["regression", "evidence"].includes(id)
-                        ? t(
-                            "旧版指令，可取消。",
-                            "Legacy instruction. Uncheck to remove.",
-                          )
-                        : t(
-                            "当前运行环境不可用，请取消或切回。",
-                            "Unavailable. Deselect or switch back.",
-                          )}
-                    </div>
-                  )),
-                )}
-                <div className="grid lg:grid-cols-2 gap-3">
-                  <div className="min-w-0">
-                    <h3 className="mb-2">Skills · {items.length}</h3>
-                    <div className="border rounded-lg divide-y max-h-72 overflow-auto">
-                      {items.map((s) => (
-                        <div
-                          className="p-3 space-y-1 [overflow-wrap:anywhere]"
-                          key={s.id}
-                        >
-                          {toggle("skills", s.id, s.name, !!s.reason)}
-                          <p className="text-muted">{s.source}</p>
-                          <p
-                            className={s.reason ? "text-bad" : "line-clamp-2"}
-                            title={s.description}
-                          >
-                            {reason(s.reason) || s.description}
-                          </p>
-                        </div>
-                      ))}
-                      {!items.length && (
-                        <p className="p-3 text-muted">
-                          {t("未找到 Skill", "No matching skills")}
-                        </p>
-                      )}
-                    </div>
+          )}
+          {catalog.data && (
+            <>
+              {(["skills", "mcp"] as const).map((field) =>
+                missing(field).map((id) => (
+                  <div key={id} className="text-bad">
+                    {toggle(field, id, id)}
+                    {["regression", "evidence"].includes(id)
+                      ? t(
+                          "旧版指令，可取消。",
+                          "Legacy instruction. Uncheck to remove.",
+                        )
+                      : t(
+                          "当前运行环境不可用，请取消或切回。",
+                          "Unavailable. Deselect or switch back.",
+                        )}
                   </div>
-                  <div className="min-w-0">
-                    <h3 className="mb-2">MCP · {servers.length}</h3>
-                    <div className="border rounded-lg divide-y max-h-72 overflow-auto">
-                      {servers.map((s) => (
-                        <details
-                          className="p-3 space-y-2 [overflow-wrap:anywhere]"
-                          key={s.id}
-                          open={!s.reason || !!search}
+                )),
+              )}
+              <div className="grid lg:grid-cols-2 gap-3">
+                <div className="min-w-0">
+                  <h3 className="mb-2">Skills · {items.length}</h3>
+                  <div className="border rounded-lg divide-y max-h-72 overflow-auto">
+                    {items.map((s) => (
+                      <div
+                        className="p-3 space-y-1 [overflow-wrap:anywhere]"
+                        key={s.id}
+                      >
+                        {toggle("skills", s.id, s.name, !!s.reason)}
+                        <p className="text-muted">{s.source}</p>
+                        <p
+                          className={s.reason ? "text-bad" : "line-clamp-2"}
+                          title={s.description}
                         >
-                          <summary>
-                            {s.name} · {s.source}
-                            {!!s.reason && (
-                              <span className="block text-muted">
-                                {reason(s.reason)}
-                              </span>
-                            )}
-                          </summary>
-                          {s.description && <p>{s.description}</p>}
-                          {s.tools.map((tool) =>
-                            toggle(
-                              "mcp",
-                              toolId(s.id, tool),
-                              s.name + "." + tool,
-                              !!s.reason,
-                            ),
-                          )}
-                        </details>
-                      ))}
-                      {!servers.length && (
-                        <p className="p-3 text-muted">
-                          {t("未找到服务", "No matching servers")}
+                          {reason(s.reason) || s.description}
                         </p>
-                      )}
-                    </div>
+                      </div>
+                    ))}
+                    {!items.length && (
+                      <p className="p-3 text-muted">
+                        {t("未找到 Skill", "No matching skills")}
+                      </p>
+                    )}
                   </div>
                 </div>
-              </>
-            )
+                <div className="min-w-0">
+                  <h3 className="mb-2">MCP · {servers.length}</h3>
+                  <div className="border rounded-lg divide-y max-h-72 overflow-auto">
+                    {servers.map((s) => (
+                      <details
+                        className="p-3 space-y-2 [overflow-wrap:anywhere]"
+                        key={s.id}
+                        open={!s.reason || !!search}
+                      >
+                        <summary>
+                          {s.name} · {s.source}
+                          {!!s.reason && (
+                            <span className="block text-muted">
+                              {reason(s.reason)}
+                            </span>
+                          )}
+                        </summary>
+                        {s.description && <p>{s.description}</p>}
+                        {s.tools.map((tool) =>
+                          toggle(
+                            "mcp",
+                            toolId(s.id, tool),
+                            s.name + "." + tool,
+                            !!s.reason,
+                          ),
+                        )}
+                      </details>
+                    ))}
+                    {!servers.length && (
+                      <p className="p-3 text-muted">
+                        {t("未找到服务", "No matching servers")}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
           )}
         </div>
       )}

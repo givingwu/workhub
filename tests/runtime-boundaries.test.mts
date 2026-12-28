@@ -21,7 +21,14 @@ it("serves injected assets without filesystem access and rejects unsafe paths", 
   expect(await js.text()).toBe("assets/app-12345678.js");
   expect((await get("/assets/..%2Fother.js")).ok).toBe(false);
   expect((await get("/assets/data.sqlite")).ok).toBe(false);
-  expect(read).toHaveBeenCalledTimes(2);
+  for (const theme of ["dark", "light"]) {
+    const file = "favicon-" + theme + ".svg";
+    const icon = await get("/" + file);
+    expect(icon.headers.get("content-type")).toContain("image/svg+xml");
+    expect(await icon.text()).toBe(file);
+  }
+  expect((await get("/favicon-other.svg")).ok).toBe(false);
+  expect(read).toHaveBeenCalledTimes(4);
 });
 
 it("uses the injected connection for leases and replay across rollback and restart", () => {

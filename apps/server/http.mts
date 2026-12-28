@@ -194,6 +194,12 @@ export function createApp(
   app.get("/", async (c) =>
     c.html(new TextDecoder().decode(await readAsset("index.html"))),
   );
+  for (const file of ["favicon-light.svg", "favicon-dark.svg"]) {
+    app.get("/" + file, async (c) => {
+      c.header("Content-Type", "image/svg+xml");
+      return c.body(await readAsset(file));
+    });
+  }
   app.get("/assets/:file", async (c) => {
     const file = c.req.param("file");
     if (!/^[\w.-]+\.(js|css)$/.test(file)) throw new PublicError("INVALID");

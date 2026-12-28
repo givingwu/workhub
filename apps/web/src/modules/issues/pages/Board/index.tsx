@@ -136,6 +136,11 @@ function ScopedBoard({
   const next = sources.find((p) => batches[p]?.more && !batches[p]?.error);
   const failed = sources.filter((p) => batches[p]?.error);
   const waiting = pending || (loading && !repo && !queue);
+  const initialLoad =
+    waiting &&
+    !sources.some(
+      (source) => batches[source]?.page || batches[source]?.issues.length,
+    );
   const failedAll =
     failed.length > 0 && failed.length === sources.length && !issues.length;
   function rememberBoard() {
@@ -158,8 +163,10 @@ function ScopedBoard({
       <div className="row justify-between">
         <h1>{queue ? labels[0] : t("议题", "Issues")}</h1>
         {queue ? (
-          <button className="btn" onClick={reload}>
-            <RefreshCw />
+          <button className="btn" onClick={reload} disabled={pending}>
+            <RefreshCw
+              className={waiting ? "motion-safe:animate-spin" : undefined}
+            />
             {t("刷新", "Refresh")}
           </button>
         ) : (
@@ -257,7 +264,7 @@ function ScopedBoard({
           ))}
         </div>
       )}
-      {rows.length > 0 && waiting && <Skeleton kind="line" />}
+
       {failed.map((p) => (
         <div
           role="alert"
@@ -272,7 +279,7 @@ function ScopedBoard({
           </button>
         </div>
       ))}
-      {failedAll && !pending ? null : !rows.length && waiting ? (
+      {failedAll && !pending ? null : !rows.length && initialLoad ? (
         <Skeleton kind={list ? "list" : "board"} />
       ) : !rows.length ? (
         <div className="p-10 text-center text-muted border border-dashed rounded-xl space-y-4">
@@ -339,7 +346,7 @@ function ScopedBoard({
       )}
       {!failedAll && (
         <footer className="row justify-between flex-wrap pt-1 hint">
-          {!issues.length && waiting ? (
+          {initialLoad ? (
             <Skeleton kind="line" />
           ) : (
             t(
@@ -363,7 +370,9 @@ function ScopedBoard({
               </button>
             ) : (
               <button className="btn" onClick={reload} disabled={pending}>
-                <RefreshCw />
+                <RefreshCw
+                  className={waiting ? "motion-safe:animate-spin" : undefined}
+                />
                 {t("刷新", "Refresh")}
               </button>
             )}

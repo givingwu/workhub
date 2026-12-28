@@ -17,7 +17,6 @@ import {
   MessageSquare,
   UserRound,
 } from "lucide-react";
-import { useState } from "react";
 import { issueCardMessages } from "../../locales/issueCard";
 
 type Props = {
@@ -41,7 +40,6 @@ export default function IssueCard({
   onNavigate,
 }: Props) {
   const labels = issueCardMessages(t);
-  const [expanded, setExpanded] = useState(false);
   const tags = issue.labels ?? [];
   const colors = ["text-warn", "text-info", "text-muted", "text-good"];
   const laneIndex = lane(issue, runState);
@@ -116,30 +114,19 @@ export default function IssueCard({
         </Link>
         {tags.length > 0 && (
           <div className="flex flex-wrap items-center gap-1 mt-2 text-[11px]">
-            {(expanded ? tags : tags.slice(0, 2)).map((tag) => (
+            {tags.map((tag) => (
               <span
                 key={tag.name}
-                className="relative inline-flex items-center gap-1.5 bg-tone rounded-full px-2 py-0.5 max-w-full min-w-0"
+                className="pointer-events-none inline-flex items-center gap-1.5 bg-tone rounded-xl px-2 py-0.5 max-w-full min-w-0"
                 title={tag.name}
               >
                 <span
                   className="size-2 rounded-full shrink-0 bg-muted ring-1 ring-muted/20"
                   style={{ backgroundColor: tag.color }}
                 />
-                <span className="truncate">{tag.name}</span>
+                <span className="min-w-0 wrap-anywhere">{tag.name}</span>
               </span>
             ))}
-            {tags.length > 2 && (
-              <button
-                type="button"
-                className="relative rounded-md px-1.5 py-0.5 text-muted hover:bg-tone"
-                aria-expanded={expanded}
-                aria-label={expanded ? labels.collapse : labels.expand}
-                onClick={() => setExpanded(!expanded)}
-              >
-                {expanded ? labels.collapse : "+" + (tags.length - 2)}
-              </button>
-            )}
           </div>
         )}
       </div>
