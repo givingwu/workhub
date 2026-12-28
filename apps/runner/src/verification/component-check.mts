@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test";
+import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import {
@@ -44,7 +45,14 @@ export async function runBrowser(
     framework,
     read,
   );
-  const browser = await chromium.launch({ chromiumSandbox: true });
+  // Ubuntu may restrict user namespaces to the system Chrome installation.
+  // Always require a sandbox, including when falling back to bundled Chromium.
+  const systemChrome =
+    process.platform === "linux" && existsSync("/opt/google/chrome/chrome");
+  const browser = await chromium.launch({
+    chromiumSandbox: true,
+    ...(systemChrome ? { channel: "chrome" } : {}),
+  });
   try {
     const context = await browser.newContext({
       serviceWorkers: "block",
