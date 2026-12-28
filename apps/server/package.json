@@ -4,14 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    "./api": {
+      "types": "./src/routes/http.mts"
+    }
   },
   "dependencies": {
-    "@workhub/bots": "workspace:*",
+    "@hono/node-server": "^2.2.0",
+    "@workhub/agent": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/providers": "workspace:*",
     "@workhub/runner": "workspace:*",
-    "hono": "^5.0.6",
-    "@hono/node-server": "^2.2.0"
+    "hono": "^5.0.6"
   }
 }

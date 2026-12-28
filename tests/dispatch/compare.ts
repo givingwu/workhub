@@ -1,4 +1,7 @@
-import type { RunState, Event } from "../../packages/contracts/contracts.mts";
+import type {
+  RunState,
+  Event,
+} from "../../packages/contracts/src/agent/contracts.mts";
 import { DatabaseSync } from "node:sqlite";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

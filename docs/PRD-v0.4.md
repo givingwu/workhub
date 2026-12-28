@@ -297,16 +297,16 @@ Needs attention 与待处理列使用同一规则，按 Issue 去重。优先展
 
 仓库使用 TypeScript 与 pnpm Workspace。Hono RPC 从服务端路由推导客户端类型，Zod 校验请求和响应，TanStack Query 管理查询与变更。模块边界允许先同机运行，以后再拆分部署。
 
-| 模块                                                            | 技术选型和职责                                                                                                                                                                                |
-| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web`、`packages/ui`                                       | React 19、Vite 8、Tailwind CSS 和 shadcn/ui 组件。TanStack Router 按文件生成类型安全的路由并自动拆包，TanStack Query 管理服务端读取和刷新，Zustand 保存少量界面状态，react-i18next 管理中英文 |
-| `apps/server`                                                   | Node.js 24、TypeScript 与 Hono 5。负责身份、Issue、Run 归属和同源接口。SSE 通知运行变化，客户端重新鉴权读取详情，断流时轮询兜底                                                               |
-| `packages/providers`、`packages/database`                       | gh / glab 读取 GitHub 与 GitLab。SQLite 和 Drizzle 管理本地索引，执行记录沿用兼容的 SQLite 事务和文件存储                                                                                     |
-| `apps/runner`                                                   | 通过版本化接口接收任务，核对授权、管理进程和恢复状态。凭据留在本机                                                                                                                            |
-| `packages/flowagent`、`packages/bots`                           | 自研 ReAct 决策与 Bot 能力约束。核心输入为目标、冻结能力和观察结果，输出为受约束的动作建议，无 React、平台、数据库或 CLI 依赖                                                                 |
-| `packages/runtimes`、`packages/tools`、`packages/providers/git` | 分离 AI CLI 适配、MCP 网关、文件和命令权限、隔离工作树。首版 UI 使用 Codex，后续可为同一 Bot 切换 Runtime                                                                                     |
-| `packages/contracts`、`packages/verification`                   | 校验 API、配置和模型输出。按验收条件、执行尝试、代码快照和产物完整性判定证据                                                                                                                  |
-| 测试                                                            | Vitest 验证决策和契约，Node 集成测试覆盖真实本地 Git、SQLite 和 MCP，Playwright 验证浏览器交互                                                                                                |
+| 模块                                                                           | 技术选型和职责                                                                                                                                                                                |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`、`apps/web/src/components/ui`                                       | React 19、Vite 8、Tailwind CSS 和 shadcn/ui 组件。TanStack Router 按文件生成类型安全的路由并自动拆包，TanStack Query 管理服务端读取和刷新，Zustand 保存少量界面状态，react-i18next 管理中英文 |
+| `apps/server`                                                                  | Node.js 24、TypeScript 与 Hono 5。负责身份、Issue、Run 归属和同源接口。SSE 通知运行变化，客户端重新鉴权读取详情，断流时轮询兜底                                                               |
+| `packages/providers`、`packages/database`                                      | gh / glab 读取 GitHub 与 GitLab。SQLite 和 Drizzle 管理本地索引，执行记录沿用兼容的 SQLite 事务和文件存储                                                                                     |
+| `apps/runner`                                                                  | 通过版本化接口接收任务，核对授权、管理进程和恢复状态。凭据留在本机                                                                                                                            |
+| `packages/agent/src/flowagent`、`packages/agent/src/bots`                      | 自研 ReAct 决策与 Bot 能力约束。核心输入为目标、冻结能力和观察结果，输出为受约束的动作建议，无 React、平台、数据库或 CLI 依赖                                                                 |
+| `packages/runtime`、`packages/runtime/src/tools`、`packages/providers/src/git` | 分离 AI CLI 适配、MCP 网关、文件和命令权限、隔离工作树。首版 UI 使用 Codex，后续可为同一 Bot 切换 Runtime                                                                                     |
+| `packages/contracts`、`packages/agent/src/verification`                        | 校验 API、配置和模型输出。按验收条件、执行尝试、代码快照和产物完整性判定证据                                                                                                                  |
+| 测试                                                                           | Vitest 验证决策和契约，Node 集成测试覆盖真实本地 Git、SQLite 和 MCP，Playwright 验证浏览器交互                                                                                                |
 
 P0 普通运行最多分派八项任务。一次授权的草稿运行最多十三项，先跑基准，每次修改后强制复测，并预留独立复核次数。复核发现问题时在同一 Run 内修复，验收通过并回读远端草稿后，归档含提交和草稿链接的报告，每次 AI 调用和单项检查各限五分钟。没有匹配检查时仅记录快照供人工观察，不生成通过证据。预览明示允许的检查与授权范围。Issue、仓库文件和模型输出不能新增可执行命令。
 
@@ -314,13 +314,13 @@ P0 普通运行最多分派八项任务。一次授权的草稿运行最多十�
 
 用户在工作台查看、启动或审批任务时，只能看到通过校验的数据。接口不兼容、网络中断或账号切换时，页面必须能恢复，不能将未知结果显示为成功。
 
-| 范围       | 约定                                                                                                                                                                                                               | 可观察的验收条件                                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| 接口定义   | [共享 Zod 契约](../packages/contracts/api.mts)为每个操作分别定义输入和输出。[Hono 路由](../apps/server/http.mts)导出 AppType，[客户端](../apps/web/src/services/WorkhubApi.service.ts)使用 hc 和请求、响应推导类型 | 不存在的操作、字符串议题编号、缺少审批摘要及把预览当作已启动 Run 使用，均须在构建时失败                                   |
-| 请求与授权 | 身份、平台权限、Run 归属及快照检查由服务端执行。请求先校验字段和类型，再交给业务层                                                                                                                                 | 缺失必填字段、混入其他操作参数、过期审批均不得执行写入。客户端只接收公开错误码                                            |
-| 响应与恢复 | 服务端按契约投影输出，浏览器在写入查询缓存前再次校验。未登录、已登录、预览及运行记录分别建模，历史缺失信息按未知处理                                                                                               | 即使 HTTP 200，缺字段的详情也不得渲染或替换有效数据。首次失败提供重试，刷新失败保留旧内容并提示。修复响应后手动重试可恢复 |
-| 查询与变更 | [TanStack Query](../apps/web/src/services/Workspace.service.ts)为预加载和页面共用查询键及取消信号。预览、启动、审批、保存 Bot 等显式操作走 Mutation，禁止自动重放                                                  | 预取和进入详情只读一次。启动响应丢失时先重新查询运行历史。拒绝或断网不会触发自动二次写入                                  |
-| 事件流     | SSE 保持独立的只读通知通道，使用共享事件结构校验，合并失效通知                                                                                                                                                     | 非法消息不更新界面，合法事件触发重新鉴权查询，断线重连后同步状态                                                          |
+| 范围       | 约定                                                                                                                                                                                                                                  | 可观察的验收条件                                                                                                          |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| 接口定义   | [共享 Zod 契约](../packages/contracts/src/api/api.mts)为每个操作分别定义输入和输出。[Hono 路由](../apps/server/src/routes/http.mts)导出 AppType，[客户端](../apps/web/src/services/WorkhubApi.service.ts)使用 hc 和请求、响应推导类型 | 不存在的操作、字符串议题编号、缺少审批摘要及把预览当作已启动 Run 使用，均须在构建时失败                                   |
+| 请求与授权 | 身份、平台权限、Run 归属及快照检查由服务端执行。请求先校验字段和类型，再交给业务层                                                                                                                                                    | 缺失必填字段、混入其他操作参数、过期审批均不得执行写入。客户端只接收公开错误码                                            |
+| 响应与恢复 | 服务端按契约投影输出，浏览器在写入查询缓存前再次校验。未登录、已登录、预览及运行记录分别建模，历史缺失信息按未知处理                                                                                                                  | 即使 HTTP 200，缺字段的详情也不得渲染或替换有效数据。首次失败提供重试，刷新失败保留旧内容并提示。修复响应后手动重试可恢复 |
+| 查询与变更 | [TanStack Query](../apps/web/src/services/Workspace.service.ts)为预加载和页面共用查询键及取消信号。预览、启动、审批、保存 Bot 等显式操作走 Mutation，禁止自动重放                                                                     | 预取和进入详情只读一次。启动响应丢失时先重新查询运行历史。拒绝或断网不会触发自动二次写入                                  |
+| 事件流     | SSE 保持独立的只读通知通道，使用共享事件结构校验，合并失效通知                                                                                                                                                                        | 非法消息不更新界面，合法事件触发重新鉴权查询，断线重连后同步状态                                                          |
 
 当前覆盖 17 个 JSON 操作。会话与账号包括 `session / connect / disconnect`，平台与议题包括 `projects / list / resolve / issue / states`，Bot 配置包括 `capabilities / bots`，运行包括 `preview / start / approve / reject / stop / seen / accept`。新增操作须同步补充契约、路由、客户端和验证用例。
 
@@ -362,7 +362,7 @@ P0 普通运行最多分派八项任务。一次授权的草稿运行最多十�
 - **来源选择**　Flowtory 的 `ed688f7` 通过 Mastra 从预设步骤中选择，`0cddb3c` 可直接向 Bot 分派具体任务。采用后者的调度、无进展识别与验证约束（`092bac8`、`2435b67`、`593b209`），抽取能力模块并保留 MIT 许可。MVP 不依赖 Mastra，不引入原 RunEngine 整体、Workspace、Intent Compiler 或轨迹模板编辑。
 - 云端 Server 与远程 Runner 仅预留边界。开放网络调用前须解决双方认证、任务归属、持久化去重、租约、取消回执和本机复核权限。首版不提供公网 Runner。
 
-**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/bots/workflow.mts) · [FlowAgent Core](../packages/flowagent/orchestrator.mts) · [Issue 与运行关联](../apps/runner/flow.ts) · [传输接口](../apps/runner/transport.ts) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
+**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/agent/src/workflow/workflow.mts) · [FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) · [Issue 与运行关联](../apps/runner/src/execution/flow.ts) · [传输接口](../apps/runner/src/transport/transport.ts) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
 
 <a id="acceptance"></a>
 

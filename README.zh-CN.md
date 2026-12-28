@@ -35,7 +35,7 @@ pnpm demo
 - A 模式为单机单用户，服务只监听 127.0.0.1。仅在可信本机使用，不对公网或共享网络开放。一个数据目录只启动一个实例。
 - 真实模式默认在 `~/.workhub` 保存 SQLite、议题快照、运行记录与每次独立的 Git 副本。可通过 WORKHUB_HOME 指定其他目录。解绑不会删除历史和副本。不要把数据目录加入版本库。
 - 新 Run 自动归档验收报告。按[截图采集说明](docs/runner.md#visual-acceptance-reports)配置可信检查后，验收页会展示改前和复测图。将 frontend-acceptance 生成的独立 HTML 放入数据目录下的 `reports/<Run ID>.html`（最大 32 MiB），刷新对应议题的「验收」页即可查看截图、筛选场景和复测记录。原有「执行证据」仍可下载。附件仅供本机查看，不参与验收判定或草稿发布。
-- [FlowAgent](packages/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
+- [FlowAgent](packages/agent/src/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
 - 对支持的 JavaScript 项目，点击「授权并自动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。先复现问题并验证原有行为，再调度修复。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
 - 同一议题最多一个活动 Run。验收通过后自动推送任务分支，创建或更新带公开验收清单的草稿，可能触发 CI。不会自动合并或关单。验收页可下载独立 HTML 报告。
 - 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。

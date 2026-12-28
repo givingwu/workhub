@@ -16,5 +16,5 @@
       "@/*": ["./apps/web/src/*"]
     }
   },
-  "include": ["apps", "packages", "tests", "*.ts", "*.mts"]
+  "include": ["apps", "packages", "tests", "*.ts", "*.mts", "scripts"]
 }

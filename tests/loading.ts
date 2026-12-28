@@ -8,9 +8,13 @@ const dir = "outputs/p1/",
   port = String(33000 + Math.floor(Math.random() * 5000)),
   origin = "http://127.0.0.1:" + port;
 mkdirSync(dir, { recursive: true });
-const server = spawn(process.execPath, ["apps/server/index.mts", "--demo"], {
-  env: { ...process.env, PORT: port },
-});
+const server = spawn(
+  process.execPath,
+  ["apps/server/src/index.mts", "--demo"],
+  {
+    env: { ...process.env, PORT: port },
+  },
+);
 await once(server.stdout, "data");
 const browser = await chromium.launch();
 try {
@@ -227,7 +231,8 @@ try {
       },
       { owner: session.owner, action, data },
     );
-  type State = import("../packages/contracts/api.mts").Output<"states">[number];
+  type State =
+    import("../packages/contracts/src/api/api.mts").Output<"states">[number];
   const states: State[] = await demoPost("states");
   const run = states.find((s) => s.number === 236);
   const seen = states.find((s) => s.number === 36);

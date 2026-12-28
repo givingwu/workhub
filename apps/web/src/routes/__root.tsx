@@ -1,5 +1,5 @@
 import { createRootRoute } from "@tanstack/react-router";
-import { routeSearch } from "@workhub/contracts/browser.mts";
+import { routeSearch } from "@workhub/contracts/browser";
 import Shell from "../modules/workspace/components/Shell";
 import { Missing } from "../contexts/Workspace.context";
 export const Route = createRootRoute({

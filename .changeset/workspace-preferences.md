@@ -2,9 +2,8 @@
 "@workhub/web": minor
 "@workhub/server": minor
 "@workhub/providers": minor
-"@workhub/bots": minor
+"@workhub/agent": minor
 "@workhub/runner": minor
-"@workhub/flowagent": minor
 "@workhub/contracts": minor
 ---
 

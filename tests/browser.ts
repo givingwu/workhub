@@ -17,9 +17,13 @@ const out = "outputs/acceptance/";
 mkdirSync(out, { recursive: true });
 
 const port = String(15000 + Math.floor(Math.random() * 10000));
-const server = spawn(process.execPath, ["apps/server/index.mts", "--demo"], {
-  env: { ...process.env, PORT: port },
-});
+const server = spawn(
+  process.execPath,
+  ["apps/server/src/index.mts", "--demo"],
+  {
+    env: { ...process.env, PORT: port },
+  },
+);
 await once(server.stdout, "data");
 const browser = await chromium.launch();
 const p = await browser.newPage({ viewport: { width: 1440, height: 900 } });

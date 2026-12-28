@@ -1,22 +1,25 @@
-import { nodeCommands } from "../packages/tools/node-commands.mts";
-import { contracts } from "../packages/contracts/api.mts";
+import { nodeCommands } from "../packages/runtime/src/tools/node-commands.mts";
+import { contracts } from "../packages/contracts/src/api/api.mts";
 import {
   settings,
   saveSettings,
   catalog,
-} from "../packages/bots/capabilities.ts";
+} from "../packages/agent/src/bots/capabilities.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, writeFile, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { setTimeout as delay } from "node:timers/promises";
-import { FlowService } from "../apps/runner/flow.ts";
-import { parseLink, exec } from "../packages/providers/platform.ts";
-import { digest as sourceDigest } from "../packages/contracts/digest.mts";
-import { Demo } from "../apps/server/demo.ts";
-import { runnerClient, localTransport } from "../apps/runner/transport.ts";
-import { digest } from "../packages/bots/workflow.mts";
+import { FlowService } from "../apps/runner/src/execution/flow.ts";
+import { parseLink, exec } from "../packages/providers/src/remote/platform.ts";
+import { digest as sourceDigest } from "../packages/contracts/src/digest.mts";
+import { Demo } from "../apps/server/src/demo/demo.ts";
+import {
+  runnerClient,
+  localTransport,
+} from "../apps/runner/src/transport/transport.ts";
+import { digest } from "../packages/agent/src/workflow/workflow.mts";
 
 const a = { provider: "GitLab", host: "gitlab.com" };
 test("nested groups, repo and list scope, reject cross-host URLs and PRs", () => {
@@ -493,7 +496,8 @@ test("two Fix bots with the same display name and distinct versions round-trip t
   await f.restart();
   assert.deepEqual(f.service.get(key).entries, entries);
   assert.equal(settings(f.service, f.account).bots.fix, "API");
-  const { projectCatalog } = await import("../packages/bots/capabilities.ts");
+  const { projectCatalog } =
+    await import("../packages/agent/src/bots/capabilities.ts");
   assert.equal(
     projectCatalog({
       entries,
@@ -842,7 +846,9 @@ exec "${git}" "\${args[@]}"
     process.env.PATH = path;
   });
   const platform = f.runner.platform("GitHub");
-  let draft: import("../packages/providers/drafts.ts").RemoteDraft | undefined,
+  let draft:
+      | import("../packages/providers/src/remote/drafts.ts").RemoteDraft
+      | undefined,
     posts = 0,
     reads = 0;
   f.runner.platform = () => ({
@@ -936,7 +942,8 @@ exec "${git}" "\${args[@]}"
     "demo demo 248+demo@users.noreply.github.com 248+demo@users.noreply.github.com",
   );
   assert.equal(draft.head.ref, "chore/issue-248-update-text");
-  const { requireVerified } = await import("../apps/runner/acceptance.ts");
+  const { requireVerified } =
+    await import("../apps/runner/src/verification/acceptance.ts");
   const state = await service.flow.view(result.flowId);
   assert.throws(
     () =>

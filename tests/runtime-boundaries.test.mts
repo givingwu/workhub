@@ -2,9 +2,9 @@ import { it, expect, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { createApp } from "../apps/server/http.mts";
-import { Storage } from "../packages/database/store.mts";
-import { openSqlite } from "../packages/database/sqlite.mts";
+import { createApp } from "../apps/server/src/routes/http.mts";
+import { Storage } from "../packages/database/src/store.mts";
+import { openSqlite } from "../packages/database/src/sqlite.mts";
 
 it("serves injected assets without filesystem access and rejects unsafe paths", async () => {
   const read = vi.fn(async (name: string) => new TextEncoder().encode(name));

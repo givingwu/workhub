@@ -10,7 +10,7 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-The first command checks formatting, lint, types and automated tests. The browser suite builds the app and starts temporary demo servers. Screenshots go to `outputs/acceptance/` and route recordings to `outputs/routes/`. Review them before sharing. Keep credentials, local history and real patches out of bug reports.
+The first command checks formatting, lint, workspace boundaries, types and automated tests. The browser suite builds the app and starts temporary demo servers. Screenshots go to `outputs/acceptance/` and route recordings to `outputs/routes/`. Review them before sharing. Keep credentials, local history and real patches out of bug reports.
 
 Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook checks staged files on commit and runs `pnpm check` before push. If your checkout has no hooks, run `pnpm hooks:install`.
 
@@ -19,16 +19,30 @@ Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook c
 Use TypeScript for source, scripts, configuration and tests. Node 24 runs the server and scripts directly. Use explicit file extensions in imports, `import type` for types and erasable syntax. Keep the existing `.mts` entry points. Use `.ts` for new ESM modules and `.tsx` for React components. The repository checks both test suites with strict TypeScript.
 
 - Keep pages, components, hooks, services and translations with their feature in `apps/web/src/modules`. Follow the router's file conventions in `src/routes`. Move code into shared folders when a second feature needs it.
-- Compose concrete adapters in [bootstrap.ts](apps/server/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/service.ts). Importing the dispatcher must not open a database or start a server.
-- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
+- Compose concrete adapters in [bootstrap.ts](apps/server/src/bootstrap/bootstrap.ts). Keep request validation in HTTP contracts and account checks in [service.ts](apps/server/src/services/service.ts). Importing the dispatcher must not open a database or start a server.
+- Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/src/remote/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
 - Place package tests beside the implementation. Vitest discovers `packages/**/*.test.mts` and `tests/**/*.test.mts`. Node runs `tests/*.test.ts`. Use `tests/fixtures` for shared test builders.
 - Implement checkout and Git inspection in [the Git provider](packages/providers/git). Runner code imports these modules via `@workhub/providers/git/`. Keep publication policy and approval checks in Runner.
+
+### Workspace dependencies
+
+Run `pnpm check:architecture` for a fast check. Each workspace owns its `src` directory. Expose stable subpaths through explicit `package.json` exports. Import other workspaces through these subpaths and declare each dependency in the consuming manifest.
+
+| Consumer                            | Allowed internal dependencies                                    |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| Web                                 | Contracts and the type-only `@workhub/server/api` Hono interface |
+| Server                              | Runner, Agent, Providers, Contracts                              |
+| Runner                              | Agent, Providers, Runtime, Database, Contracts                   |
+| Agent, Providers, Runtime, Database | Contracts                                                        |
+| Contracts                           | None                                                             |
+
+The [architecture check](scripts/architecture.ts) validates manifests and source imports, including literal dynamic imports. It rejects workspace cycles and eager module cycles. Type-only edges and lazy imports do not initialize modules, so they are excluded from the eager cycle check. Keep integration tests in `tests/` where they can exercise internal modules.
 
 ## Where to make a change
 
 - **Web** — [Frontend guide](apps/web/README.md). Generated routes stay out of Git.
-- **API** — Define inputs and public responses in [contracts](packages/contracts/api.mts), register the Hono route in [http.mts](apps/server/http.mts), then bind the inferred client and response schema in [WorkhubApi.service.ts](apps/web/src/services/WorkhubApi.service.ts). Add a protocol test and a type test for invalid calls.
-- **Execution** — [FlowAgent](packages/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
+- **API** — Define inputs and public responses in [contracts](packages/contracts/src/api/api.mts), register the Hono route in [http.mts](apps/server/src/routes/http.mts), then bind the inferred client and response schema in [WorkhubApi.service.ts](apps/web/src/services/WorkhubApi.service.ts). Add a protocol test and a type test for invalid calls.
+- **Execution** — [FlowAgent](packages/agent/src/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
 
 Keep changes focused. Explain what a user can now do, which checks you ran and any limits. Use a disposable repository for live experiments. See the [security policy](SECURITY.md) for private reports.
 

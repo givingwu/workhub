@@ -1,0 +1,17 @@
+{
+  "name": "@workhub/runtime",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./process": "./src/local/process.mts",
+    "./mcp": "./src/mcp/mcp.mts",
+    "./node-commands": "./src/tools/node-commands.mts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@workhub/contracts": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

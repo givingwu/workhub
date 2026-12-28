@@ -1,7 +1,7 @@
 import { createContext, useContext, type ComponentProps } from "react";
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { routeSearch } from "@workhub/contracts/browser.mts";
+import { routeSearch } from "@workhub/contracts/browser";
 import type Board from "../modules/issues/pages/Board";
 import type Preferences from "../modules/preferences/pages/Preferences";
 import type Detail from "../modules/issues/pages/Detail";

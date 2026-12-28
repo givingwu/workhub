@@ -4,20 +4,21 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    ".": "./src/execution/runner.ts",
+    "./flow": "./src/execution/flow.ts",
+    "./metrics": "./src/reports/metrics.ts",
+    "./transport": "./src/transport/transport.ts",
+    "./types": "./src/run.types.ts"
   },
   "dependencies": {
     "@commitlint/config-conventional": "21.3.0",
     "@commitlint/lint": "21.3.0",
     "@commitlint/load": "21.3.0",
-    "@workhub/bots": "workspace:*",
+    "@workhub/agent": "workspace:*",
     "@workhub/contracts": "workspace:*",
     "@workhub/database": "workspace:*",
-    "@workhub/flowagent": "workspace:*",
     "@workhub/providers": "workspace:*",
-    "@workhub/runtimes": "workspace:*",
-    "@workhub/tools": "workspace:*",
-    "@workhub/verification": "workspace:*",
+    "@workhub/runtime": "workspace:*",
     "path-to-regexp": "3.3.0",
     "quickjs-emscripten": "0.32.0",
     "vue": "2.7.16",

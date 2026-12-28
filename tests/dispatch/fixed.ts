@@ -1,4 +1,4 @@
-import { AiAdapter } from "../../packages/runtimes/ai.mts";
+import { AiAdapter } from "../../packages/runtime/src/ai.mts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 

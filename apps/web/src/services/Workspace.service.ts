@@ -3,7 +3,7 @@ import { rpc, type Payload, type Result } from "./WorkhubApi.service";
 import { QueryCache, QueryClient, queryOptions } from "@tanstack/react-query";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { runEvent } from "@workhub/contracts/browser.mts";
+import { runEvent } from "@workhub/contracts/browser";
 
 type SessionState =
   | { session: Result<"session">; error?: never }

@@ -13,7 +13,7 @@ export async function verifyDraftPreview(
     await route.fulfill({ response, json: { ...session, demo: false } });
   });
   let request:
-    | import("../packages/contracts/api.mts").Input<"preview">
+    | import("../packages/contracts/src/api/api.mts").Input<"preview">
     | undefined;
   await page.route("**/api/preview", async (route) => {
     request = route.request().postDataJSON();

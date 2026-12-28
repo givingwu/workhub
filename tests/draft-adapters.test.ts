@@ -1,10 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Platform } from "../packages/providers/platform.ts";
-import { glabEnv } from "../packages/providers/gitlab.ts";
-import { instanceGitOptions } from "../packages/providers/git/gitlab-repository.ts";
-import { draftAdapter } from "../packages/providers/drafts.ts";
-import { writeDraft, requestFor } from "../apps/runner/delivery.ts";
+import { Platform } from "../packages/providers/src/remote/platform.ts";
+import { glabEnv } from "../packages/providers/src/gitlab/gitlab.ts";
+import { instanceGitOptions } from "../packages/providers/src/git/gitlab-repository.ts";
+import { draftAdapter } from "../packages/providers/src/remote/drafts.ts";
+import {
+  writeDraft,
+  requestFor,
+} from "../apps/runner/src/delivery/delivery.ts";
 
 for (const provider of ["GitHub", "GitLab"]) {
   const gh = provider === "GitHub";

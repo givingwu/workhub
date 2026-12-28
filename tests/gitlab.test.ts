@@ -1,13 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeHost, glabEnv } from "../packages/providers/gitlab.ts";
-import { parseLink, Platform } from "../packages/providers/platform.ts";
-import { verifyGitTarget } from "../apps/runner/runner.ts";
-import { runnerClient, localTransport } from "../apps/runner/transport.ts";
-import { digest, draft, defaults } from "../packages/bots/workflow.mts";
-import { LocalRunner } from "../apps/runner/runner.ts";
+import {
+  normalizeHost,
+  glabEnv,
+} from "../packages/providers/src/gitlab/gitlab.ts";
+import {
+  parseLink,
+  Platform,
+} from "../packages/providers/src/remote/platform.ts";
+import { verifyGitTarget } from "../apps/runner/src/execution/runner.ts";
+import {
+  runnerClient,
+  localTransport,
+} from "../apps/runner/src/transport/transport.ts";
+import {
+  digest,
+  draft,
+  defaults,
+} from "../packages/agent/src/workflow/workflow.mts";
+import { LocalRunner } from "../apps/runner/src/execution/runner.ts";
 import { tmpdir } from "node:os";
-import { gitlabOptions } from "../packages/providers/git/gitlab-repository.ts";
+import { gitlabOptions } from "../packages/providers/src/git/gitlab-repository.ts";
 
 test("canonical GitLab HTTPS origins and exact hosts only", () => {
   for (const raw of ["git.example.net", " https://GIT.example.net/ "])

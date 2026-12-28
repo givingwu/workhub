@@ -8,9 +8,13 @@ const dir = "outputs/routes/";
 mkdirSync(dir, { recursive: true });
 const port = String(27000 + Math.floor(Math.random() * 10000));
 const origin = "http://127.0.0.1:" + port;
-const server = spawn(process.execPath, ["apps/server/index.mts", "--demo"], {
-  env: { ...process.env, PORT: port },
-});
+const server = spawn(
+  process.execPath,
+  ["apps/server/src/index.mts", "--demo"],
+  {
+    env: { ...process.env, PORT: port },
+  },
+);
 const ready = once(server.stdout, "data");
 const browser = await chromium.launch();
 const slow = Promise.withResolvers<void>(),
