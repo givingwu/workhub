@@ -49,6 +49,7 @@ export const rpc = {
     client.switchAccount.$post,
     contracts.switchAccount.output,
   ),
+  cloudModels: bind(client.cloudModels.$post, contracts.cloudModels.output),
   flowRuntime: bind(client.flowRuntime.$post, contracts.flowRuntime.output),
   session: bind(client.session.$post, contracts.session.output),
   connect: bind(client.connect.$post, contracts.connect.output),

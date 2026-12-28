@@ -37,7 +37,12 @@ const entry = {
 };
 const editor = { bindings: dictionary, revision: required };
 const saved = opt(array(object({ key: required, account })));
-const coordinator = z.union([kind, z.literal("qoder")]);
+import {
+  coordinator,
+  modelConfig,
+  modelSummary,
+  modelId,
+} from "../runtime/cloud.ts";
 const profile = {
   accounts: saved,
   flowRuntime: opt(coordinator),
@@ -83,6 +88,10 @@ export const contracts = {
     output: empty,
   },
   folder: { input: empty, output: object({ opened: flag }) },
+  cloudModels: {
+    input: body({ ...owned, add: opt(modelConfig), remove: opt(modelId) }),
+    output: object({ models: array(modelSummary), selected: coordinator }),
+  },
   flowRuntime: {
     input: body({ ...owned, kind: coordinator }),
     output: object(profile),

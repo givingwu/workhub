@@ -1,3 +1,4 @@
+import { useWorkspace } from "@/contexts/Workspace.context";
 import { Skeleton } from "@/components/Skeleton";
 import { message } from "@/locales/workspace";
 import { key } from "@/models/Workspace.model";
@@ -37,6 +38,7 @@ export default function StartRunDrawer(props: StartRunProps) {
     close,
     demo,
   } = props;
+  const { flowRuntime } = useWorkspace().preferences.session;
   const counted = useRef(false);
   const ref = useRef<HTMLDialogElement>(null);
   const draftType = issue.url.includes("/-/issues/") ? "Draft MR" : "Draft PR";
@@ -130,15 +132,21 @@ export default function StartRunDrawer(props: StartRunProps) {
               <p className="text-warn text-[13px]">
                 {demo
                   ? t("仅模拟执行", "Simulation only")
-                  : preview.runtime?.startsWith("Qoder Cloud Agents")
+                  : preview.runtime?.startsWith("Cloud LLM ·")
                     ? t(
-                        "确认后，Qoder 将收到议题、备注、验收条件、Bot 指令、执行记录和检查输出，可能包含代码并产生费用。Bot 仍在本机执行。",
-                        "Qoder will receive the issue, notes, criteria, Bot instructions, history and check output. These may include code and incur charges. Bots still run locally.",
+                        "确认后，所选云模型会收到议题、备注、验收条件、Bot 指令、执行记录和检查输出，可能包含代码并产生费用。Bot 仍在本机执行。",
+                        "The cloud model receives the issue, notes, criteria, Bot instructions, history and check output, possibly including code. Charges may apply. Bots stay local.",
                       )
-                    : t(
-                        "将在本机创建隔离副本，由 FlowAgent 和各 Bot 选用的 CLI 处理议题和相关代码。",
-                        "Creates an isolated checkout. The CLIs selected for FlowAgent and its Bots will process the issue and relevant code.",
-                      )}
+                    : preview.runtime?.startsWith("Qoder Cloud Agents") ||
+                        preview.runtime?.startsWith("Claude Managed Agents")
+                      ? t(
+                          "确认后，所选云端智能体将收到议题、备注、验收条件、Bot 指令、执行记录和检查输出，可能包含代码并产生费用。Bot 仍在本机执行。",
+                          "The selected cloud agent will receive the issue, notes, criteria, Bot instructions, history and check output. These may include code and incur charges. Bots still run locally.",
+                        )
+                      : t(
+                          "将在本机创建隔离副本，由 FlowAgent 和各 Bot 选用的 CLI 处理议题和相关代码。",
+                          "Creates an isolated checkout. The CLIs selected for FlowAgent and its Bots will process the issue and relevant code.",
+                        )}
               </p>
             </>
           ) : (
@@ -160,6 +168,15 @@ export default function StartRunDrawer(props: StartRunProps) {
                       "FlowAgent will inspect the issue and repository, generate isolated regression tests, reproduce the bug, then coordinate fixes and independent review.",
                     )}
                   </p>
+                  {(flowRuntime === "qoder" ||
+                    flowRuntime?.startsWith("llm:")) && (
+                    <p className="text-sm text-warn">
+                      {t(
+                        "授权后，云端调度服务会收到议题、备注、Bot 指令和检查记录，可能包含代码并产生费用。",
+                        "Authorizing sends the issue, notes, Bot instructions and check history to the cloud coordinator. This may include code and incur charges.",
+                      )}
+                    </p>
+                  )}
                   <p className="text-sm text-warn">
                     {t(
                       "启动即允许修改 src、lib 或 packages 下最多 6 个已有 JS、TS、React、Vue 或 CSS 文件，并在适用时运行 Chromium 验收。通过后推送分支并创建含验收条件的草稿，可能触发 CI，不合并。",

@@ -40,9 +40,8 @@ export function settings(store: CatalogStore, account: unknown) {
       entries: editor.entries,
       bindings: Object.fromEntries(roles.map((role) => [role, selected[role]])),
     }),
-    flowRuntime: (store.get("flowRuntime:" + digest(account)) ?? "codex") as
-      | BotEntry["runtime"]
-      | "qoder",
+    flowRuntime: (store.get("flowRuntime:" + digest(account)) ??
+      "codex") as import("@workhub/contracts/cloud").Coordinator,
     editor,
     selected,
   };

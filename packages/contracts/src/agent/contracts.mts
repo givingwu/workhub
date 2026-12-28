@@ -2,6 +2,7 @@
  * 前后端共用的执行领域契约：Zod 负责边界校验，推导类型供编译器、引擎和 API 复用。
  * 注释描述字段语义；跨记录约束与实际执行权限仍由领域服务校验。
  */
+import { coordinator } from "../runtime/cloud.ts";
 import { z } from "zod";
 import { WorkflowOrigin } from "./annotations.mts";
 import { DetourPolicy } from "./detours.mts";
@@ -64,7 +65,7 @@ export const Workflow = z
       .max(autonomousAssignments)
       .optional(),
     writeFiles: z.array(z.string().min(1)).min(1).max(100).optional(),
-    flowRuntime: z.enum(["codex", "claude", "qoder"]).optional(),
+    flowRuntime: z.optional(coordinator),
     cloudTarget: z.string().optional(),
     executionMode: z.enum(["recorded", "react"]).optional(),
     detourPolicy: DetourPolicy.optional(),

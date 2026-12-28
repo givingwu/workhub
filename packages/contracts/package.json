@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/agent/contracts.mts",
     "./acceptance": "./src/agent/acceptance.mts",
+    "./cloud": "./src/runtime/cloud.ts",
     "./api": "./src/api/api.mts",
     "./browser": "./src/api/browser.mts",
     "./delivery": "./src/runtime/delivery.mts",

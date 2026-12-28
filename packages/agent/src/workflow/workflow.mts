@@ -25,7 +25,7 @@ export const builtins = {
 };
 type Role = keyof typeof builtins;
 type Preview = {
-  flowRuntime?: "codex" | "claude" | "qoder";
+  flowRuntime?: import("@workhub/contracts/cloud").Coordinator;
   runtime?: string;
   issue: { url: string; repo: string; title?: string; body?: string };
   account: { login: string; host: string; provider: string };
@@ -192,7 +192,9 @@ export function draft(p: Preview, root: string | null, browserRunner?: string) {
     revision: 1,
     executionMode: "react" as const,
     flowRuntime: p.flowRuntime ?? "codex",
-    ...(p.flowRuntime === "qoder" ? { cloudTarget: p.runtime } : {}),
+    ...(p.flowRuntime === "qoder" || p.flowRuntime?.startsWith("llm:")
+      ? { cloudTarget: p.runtime }
+      : {}),
     maxAssignments: writeFiles ? autonomousAssignments : policy.maxAssignments,
     ...(writeFiles ? { writeFiles } : {}),
     agents,

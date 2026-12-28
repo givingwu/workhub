@@ -195,6 +195,51 @@ try {
   );
   await p.getByRole("button", { name: /@demo.*gitlab.com/ }).click();
   await p.getByRole("link", { name: /在 GitLab 新建/ }).waitFor();
+  // Exercise cloud settings without contacting a provider or storing credentials.
+  await p.route("**/api/session", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), demo: false, flowRuntime: "codex" },
+    });
+  });
+  let attempts = 0;
+  const entry = {
+    provider: "OpenAI",
+    model: "fixture",
+    id: "llm:" + "b".repeat(64),
+  };
+  await p.route("**/api/cloudModels", async (route) => {
+    const { add } = route.request().postDataJSON();
+    if (add) {
+      assert.equal(add.model, entry.model);
+      if (++attempts === 1) {
+        await route.fulfill({ status: 400, json: { error: "CLOUD_AUTH" } });
+        return;
+      }
+    }
+    await route.fulfill({
+      json: { models: attempts === 2 ? [entry] : [], selected: "codex" },
+    });
+  });
+  await p.goto("about:blank");
+  await p.goto(url + "/#/settings");
+  await btn("添加模型").click();
+  const model = p.locator("input[name=model]");
+  const key = p.locator("input[name=key]");
+  await model.fill(entry.model);
+  await key.fill("fixture-only");
+  await btn("验证并保存").click();
+  await p.getByRole("alert").filter({ hasText: "密钥验证失败" }).waitFor();
+  assert.equal(await model.inputValue(), entry.model);
+  await btn("验证并保存").click();
+  await p.getByText(entry.model, { exact: true }).waitFor();
+  assert.equal(await key.count(), 0);
+  assert.equal(attempts, 2);
+  assert.ok(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  );
+  await shot("cloud-models");
   assert.deepEqual(errors, []);
   console.log("Workspace checks passed");
 } catch (e) {

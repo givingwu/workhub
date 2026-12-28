@@ -101,7 +101,7 @@ export async function createPreview(
       ...pinned,
       issue,
       runtime:
-        config.flowRuntime === "qoder"
+        config.flowRuntime !== "codex" && config.flowRuntime !== "claude"
           ? (config.selected.fix?.runtime ?? "codex")
           : config.flowRuntime,
       lang: p.lang ?? "en",

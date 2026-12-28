@@ -144,6 +144,24 @@ export function createDispatch(
     if (action === "events") return { account };
     if (action !== "session")
       check("owner" in b && b.owner === digest(account), "AUTH");
+    if (action === "cloudModels") {
+      if (demo) {
+        check(!b.add && !b.remove, "CLOUD_CONFIG");
+        return { models: [], selected: "codex" };
+      }
+      check(!(b.add && b.remove), "INVALID");
+      const key = "flowRuntime:" + b.owner;
+      if (b.remove)
+        check(
+          engine.get(key) !== b.remove &&
+            !live?.runs().some((r) => r.flowRuntime === b.remove && active(r)),
+          "ACTIVE",
+        );
+      const models = await adapter.cloudModels(b, () =>
+        equal(account, engine.get("account")),
+      );
+      return { models, selected: engine.get(key) ?? "codex" };
+    }
     if (action === "extensions") {
       if (demo)
         return {

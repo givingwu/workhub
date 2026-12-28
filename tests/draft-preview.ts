@@ -10,7 +10,10 @@ export async function verifyDraftPreview(
   await page.route("**/api/session", async (route) => {
     const response = await route.fetch();
     const session = await response.json();
-    await route.fulfill({ response, json: { ...session, demo: false } });
+    await route.fulfill({
+      response,
+      json: { ...session, demo: false, flowRuntime: "llm:" + "f".repeat(64) },
+    });
   });
   let request:
     | import("../packages/contracts/src/api/api.mts").Input<"preview">
@@ -68,6 +71,7 @@ export async function verifyDraftPreview(
     await drawer.getByLabel("Criterion 2", { exact: true }).count(),
     0,
   );
+  await drawer.getByText(/cloud coordinator/).waitFor();
   await shot("automatic-start");
   const notes = drawer.getByPlaceholder("Goals or constraints…");
   await notes.fill("Check navigation");

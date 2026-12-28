@@ -1,3 +1,4 @@
+import CloudModels from "./CloudModels";
 import { Cloud, RefreshCw, Check, Terminal, AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { message } from "@/locales/workspace";
@@ -104,10 +105,21 @@ export default function FlowRuntime({
       {!!session.detected?.length && (
         <p className="hint">
           {t("已检测到，暂不支持执行", "Detected, execution unsupported")} ·{" "}
-          {session.detected.join(" · ")}
+          {session.detected
+            .map((name) => (name === "agy" ? "AGY (agy)" : name))
+            .join(" · ")}
         </p>
       )}
-      <h3 className="hint">{t("云服务", "Cloud services")}</h3>
+      {!session.demo && (
+        <CloudModels
+          key={session.owner}
+          session={session}
+          t={t}
+          checking={checking}
+          enable={inspect}
+        />
+      )}
+      <h3 className="hint">{t("云端智能体", "Cloud agents")}</h3>
       <div className="border rounded-xl divide-y px-4 sm:px-5">
         <div className="flex items-center gap-3 py-3 flex-wrap">
           <span className="grid size-9 place-items-center bg-tone rounded-lg shrink-0">
@@ -150,16 +162,12 @@ export default function FlowRuntime({
               <>
                 <p className="hint">
                   {t(
-                    "请在服务端配置以下环境变量并重启 Workhub。使用未绑定工具、技能或 MCP 的专用 Agent。",
-                    "Set these environment variables on the server and restart Workhub. Use a dedicated agent without tools, skills or MCP.",
+                    "在 Workhub 数据目录保存 qoder.json（权限 600），重新连接即可生效。请使用没有工具、技能或 MCP 的专用 Agent。",
+                    "Save qoder.json in the Workhub data directory (mode 600), then reconnect. Use a dedicated agent without tools, skills or MCP.",
                   )}
                 </p>
                 <code className="block text-xs break-all bg-tone p-3 rounded-lg">
-                  WORKHUB_QODER_TOKEN
-                  <br />
-                  WORKHUB_QODER_AGENT_ID
-                  <br />
-                  WORKHUB_QODER_ENVIRONMENT_ID
+                  {'{"token":"…","agent":"agent_…","environment":"env_…"}'}
                 </code>
               </>
             )}
@@ -183,16 +191,6 @@ export default function FlowRuntime({
             </button>
           </div>
         )}
-        {["Cursor Cloud Agents", "Claude Managed Agents"].map((name) => (
-          <div
-            key={name}
-            className="flex items-center gap-3 py-3 text-muted text-[13px]"
-          >
-            <Cloud className="mx-2.5 shrink-0" />
-            <span className="flex-1">{name}</span>
-            <span className="text-xs">{t("暂未接入", "Unavailable")}</span>
-          </div>
-        ))}
       </div>
       {cloud && infoCloud?.reason && (
         <p role="alert" className="text-bad">

@@ -1,4 +1,5 @@
 import type { Account } from "@workhub/runner/types";
+import { homedir } from "node:os";
 import { basename, delimiter, join } from "node:path";
 import { access, constants, stat } from "node:fs/promises";
 import { digest } from "@workhub/agent/workflow";
@@ -80,6 +81,7 @@ export async function localProjects(
 // Other CLIs are discovered by name only. Never run an unsupported adapter.
 export async function detectTools() {
   const names = [
+    "agy",
     "gemini",
     "opencode",
     "aider",
@@ -92,6 +94,7 @@ export async function detectTools() {
     "pi",
   ];
   const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+  dirs.push(join(homedir(), ".local", "bin"));
   const exts = process.platform === "win32" ? [".exe", ".cmd", ".bat"] : [""];
   return (
     await Promise.all(

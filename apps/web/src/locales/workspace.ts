@@ -1,6 +1,22 @@
 import type { T, State } from "../models/Workspace.model";
 export const message = (code: string, t: T) =>
   ({
+    CLOUD_AUTH: t(
+      "密钥验证失败，请检查服务商与密钥。",
+      "Check the provider and API key.",
+    ),
+    CLOUD_UNAVAILABLE: t(
+      "模型请求失败，请检查模型 ID、额度、网络与 JSON 输出能力。",
+      "Check the model ID, quota, connection and JSON support.",
+    ),
+    CLOUD_CONFIG: t(
+      "模型配置不可用，请重新添加或切换运行环境。",
+      "Model configuration unavailable. Add it again or switch runtimes.",
+    ),
+    CLOUD_POLICY: t(
+      "云端模型仅可用于无工具的主调度。",
+      "Cloud models can only coordinate without tools.",
+    ),
     QODER_CONFIG: t(
       "请检查服务端的 Qoder 配置并重新预览。",
       "Check the server's Qoder configuration and preview again.",

@@ -7,7 +7,7 @@ import type { Runtime, RuntimeInput } from "./types.ts";
 export function inspectRuntime(kind: string, exec: Probe) {
   switch (kind) {
     case "qoder":
-      return qoder.inspect();
+      return qoder().inspect();
     case "codex":
     case "claude":
       return inspectCli(kind, exec);
@@ -21,8 +21,10 @@ export class AiAdapter implements Runtime {
     this.local = new LocalCli(process, commands);
   }
   run(input: RuntimeInput) {
-    return (input.agent.runtime === "qoder" ? coordinator : this.local).run(
-      input,
-    );
+    return (
+      input.agent.runtime === "qoder" || input.agent.runtime.startsWith("llm:")
+        ? coordinator
+        : this.local
+    ).run(input);
   }
 }

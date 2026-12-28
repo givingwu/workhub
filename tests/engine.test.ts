@@ -963,29 +963,37 @@ exec "${git}" "\${args[@]}"
   assert.ok((await service.visualReport(result)).includes(draft.html_url));
 });
 
-test("cloud dispatch pins the preview target and keeps Bot execution local", async (t) => {
-  const f = await fixture(t);
-  f.service.put("flowRuntime:" + digest(f.account), "qoder");
-  f.runner.inspect = async (kind) => {
-    assert.equal(kind, "codex");
-    return { version: "codex-fixture", reason: null };
-  };
-  const preview = f.runner.preview;
-  f.runner.preview = async (account, issue, kind) => {
-    assert.equal(kind, "qoder");
-    return {
-      ...(await preview(account, issue)),
-      runtime: "Qoder Cloud Agents · v2 · fixture",
-    };
-  };
-  const p = await f.preview();
-  const run = f.service.flow.ai.run;
-  f.service.flow.ai.run = async (input) => {
-    assert.equal(input.agent.runtime, "qoder");
-    assert.equal(input.agent.cloudTarget, p.runtime);
-    assert.deepEqual(input.gatewayTools, []);
-    return run(input);
-  };
-  await f.start(p);
-  assert.equal((await f.wait()).status, "approval");
-});
+for (const runtime of ["qoder", "llm:" + "f".repeat(64)])
+  test(
+    runtime.slice(0, 5) +
+      " dispatch pins the preview target and keeps Bot execution local",
+    async (t) => {
+      const f = await fixture(t);
+      f.service.put("flowRuntime:" + digest(f.account), runtime);
+      f.runner.inspect = async (kind) => {
+        assert.equal(kind, "codex");
+        return { version: "codex-fixture", reason: null };
+      };
+      const preview = f.runner.preview;
+      f.runner.preview = async (account, issue, kind) => {
+        assert.equal(kind, runtime);
+        return {
+          ...(await preview(account, issue)),
+          runtime:
+            runtime === "qoder"
+              ? "Qoder Cloud Agents · v2 · fixture"
+              : "Cloud LLM · OpenAI · fixture",
+        };
+      };
+      const p = await f.preview();
+      const run = f.service.flow.ai.run;
+      f.service.flow.ai.run = async (input) => {
+        assert.equal(input.agent.runtime, runtime);
+        assert.equal(input.agent.cloudTarget, p.runtime);
+        assert.deepEqual(input.gatewayTools, []);
+        return run(input);
+      };
+      await f.start(p);
+      assert.equal((await f.wait()).status, "approval");
+    },
+  );

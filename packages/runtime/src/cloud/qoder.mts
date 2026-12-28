@@ -1,3 +1,6 @@
+import { join } from "node:path";
+import { readFileSync, lstatSync } from "node:fs";
+import { runtimeHome } from "./cloud.ts";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
@@ -197,10 +200,32 @@ export class QoderRuntime {
     }
   }
 }
-export const qoder = new QoderRuntime({
+const fallback = {
   token: process.env.WORKHUB_QODER_TOKEN,
   agent: process.env.WORKHUB_QODER_AGENT_ID,
   environment: process.env.WORKHUB_QODER_ENVIRONMENT_ID,
-});
+};
+// Resolve per operation, keeping one consistent credential throughout a session.
+export function qoder() {
+  const path = join(runtimeHome(), "qoder.json");
+  try {
+    const file = lstatSync(path);
+    if (
+      !file.isFile() ||
+      file.size > 8192 ||
+      (process.platform !== "win32" && file.mode & 0o077)
+    )
+      return new QoderRuntime({});
+    const { token, agent, environment } = JSON.parse(
+      readFileSync(path, "utf8"),
+    );
+    if ([token, agent, environment].every((v) => typeof v === "string"))
+      return new QoderRuntime({ token, agent, environment });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT")
+      return new QoderRuntime(fallback);
+  }
+  return new QoderRuntime({});
+}
 // Child processes, including local checks, must not inherit the service credential.
 delete process.env.WORKHUB_QODER_TOKEN;

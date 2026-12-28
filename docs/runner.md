@@ -161,9 +161,19 @@ For a new task on an issue whose earlier draft has merged, set an explicit `deli
 
 除了内置 workhub.node_version，允许绑定的全局服务由工作区 trusted-mcp.json 指定。键为 codex-服务名或 claude-服务名。每项提供 command（与全局配置相同的绝对路径）、sha256（可信可执行文件的完整摘要）和 tools（允许的工具名数组）。当前仅支持不需要参数、自定义环境或工作目录的独立 stdio 可执行文件。不要为未经审查的程序添加信任。Runner 预览和调用均核对程序摘要，服务还须明确声明工具只读。HTTP、带参数的启动器和缺少受信清单的服务仅显示，不可绑定。
 
+## FlowAgent 云端模型
+
+打开 Settings → General → FlowAgent runtime → Cloud models。选择服务商，填写完整模型 ID 和该服务商专用的 API Key。验证会发送一条固定 JSON 测试提示，可能计费，不包含 Issue。验证成功后单独点击启用。模型 ID 由用户指定，不枚举供应商账号下的模型。
+
+支持 OpenAI、Anthropic、Gemini、DeepSeek、Qwen（中国内地）、Moonshot（中国内地）、Mistral、Groq、xAI、OpenRouter。使用兼容 Chat Completions 或 Anthropic Messages 的文本模型。只向所选服务商的预设 HTTPS 接口发送密钥，不跟随重定向。
+
+密钥按工作台账号隔离，存放在 Workhub 数据目录的 cloud-models 子目录中。文件是明文，Unix 权限 600，勿提交到仓库或分享备份。重复添加同一服务商和模型可替换密钥。保存立即生效，其他打开的设置页每 15 秒同步。切回本机后可移除未被活动 Run 占用的模型。
+
+启用后，新的调度请求可能把议题、代码片段、验收条件、Bot 指令和检查输出传给该服务商。请先确认数据允许外发。仅 FlowAgent 使用云端模型，Bot、Git、工具和审批权限不变。切换模型后需要重新预览，既有 Run 保留原模型。模型不可用时不自动切换服务商。AGY 等尚未适配的 CLI 仅按文件名检测，不会自动执行。
+
 ## Qoder Cloud Agents (optional)
 
-Use a dedicated Qoder agent with no tools, skills, MCP or subagents and an isolated environment. Supply `WORKHUB_QODER_TOKEN` (Qoder PAT), `WORKHUB_QODER_AGENT_ID` and `WORKHUB_QODER_ENVIRONMENT_ID` to the server process at startup through your secret manager. Keep credentials out of repository files. Restart Workhub and open Settings → General → FlowAgent runtime → Cloud services → Qoder Cloud Agents → Connect and enable. Demo mode simulates this connection.
+Use a dedicated Qoder agent with no tools, skills, MCP or subagents and an isolated environment. Supply `WORKHUB_QODER_TOKEN` (Qoder PAT), `WORKHUB_QODER_AGENT_ID` and `WORKHUB_QODER_ENVIRONMENT_ID` to the server process at startup through your secret manager. Keep credentials out of repository files. For hot reload, save a private `qoder.json` file (Unix mode 600) in the Workhub data directory with keys `token`, `agent` and `environment`. This file takes precedence over startup variables. Open Settings → General → FlowAgent runtime → Cloud agents → Qoder Cloud Agents → Connect and enable. Demo mode simulates this connection.
 
 Workhub checks the agent and environment before selecting Qoder for this workspace. The run preview pins the target and agent version. Each dispatch uses a fresh [Qoder session](https://docs.qoder.com/cloud-agents/api/sessions/create) and reads its [events](https://docs.qoder.com/cloud-agents/api/sessions/events/list). The coordinator must return a JSON decision. Workhub validates the decision locally and keeps Bot execution, Git and approval controls local.
 

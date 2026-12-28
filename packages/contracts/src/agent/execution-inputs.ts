@@ -187,7 +187,7 @@ export type ProjectDef = z.infer<typeof Project>;
 
 /** 通过 Agent 校验并补齐默认值后的智能体类型。 */
 export type ExecutionAgent = Omit<AgentDef, "runtime"> & {
-  runtime: AgentDef["runtime"] | "qoder";
+  runtime: import("../runtime/cloud.ts").Coordinator;
   cloudTarget?: string;
 };
 export type AgentDef = z.infer<typeof Agent>;

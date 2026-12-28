@@ -30,14 +30,21 @@ export async function loadProfile(
       : adapter.inspect("claude"),
     demo ? [] : detectTools(),
   ]);
+  const selected =
+    change?.kind === "flowRuntime"
+      ? change.input.kind
+      : settings(engine, account).flowRuntime;
   const qoder = demo
     ? { version: "Qoder Cloud Agents · demo", reason: null }
-    : (change?.kind === "flowRuntime"
-          ? change.input.kind
-          : settings(engine, account).flowRuntime) === "qoder"
+    : selected === "qoder"
       ? await adapter.inspect("qoder")
       : { version: "", reason: null };
-  const runtimes = { codex: info, claude, qoder };
+  const runtimes: Record<string, { version: string; reason?: string | null }> =
+    { codex: info, claude, qoder };
+  if (selected.startsWith("llm:")) {
+    check(!demo, "CLOUD_CONFIG");
+    runtimes[selected] = await adapter.inspect(selected, digest(account));
+  }
   check(digest(account) === digest(engine.get("account")), "AUTH");
   if (change?.kind === "flowRuntime") {
     check(

@@ -164,6 +164,7 @@ export function createApp(
     );
   }
   const routes = app
+    .post("/api/cloudModels", ...endpoint("cloudModels"))
     .post("/api/flowRuntime", ...endpoint("flowRuntime"))
     .post("/api/switchAccount", ...endpoint("switchAccount"))
     .post("/api/folder", ...endpoint("folder"))

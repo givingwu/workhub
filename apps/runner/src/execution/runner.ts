@@ -1,5 +1,10 @@
+import { digest } from "@workhub/agent/workflow";
 import { assist, assistantSchema } from "@workhub/agent/bots";
-import { generateStructured, inspectRuntime } from "@workhub/runtime";
+import {
+  generateStructured,
+  inspectRuntime,
+  ModelDirectory,
+} from "@workhub/runtime";
 import { instanceGitOptions } from "@workhub/providers/gitlab-repository";
 import { glabEnv } from "@workhub/providers/gitlab";
 import { exec, check, PublicError, Platform } from "@workhub/providers";
@@ -56,7 +61,15 @@ export class LocalRunner {
     Partial<Pick<Platform, "api" | "path">> {
     return new Platform(provider, hostName);
   }
-  async inspect(kind = "codex") {
+  cloudModels(
+    input: import("@workhub/contracts/api").Input<"cloudModels">,
+    isCurrent: () => boolean,
+  ) {
+    return new ModelDirectory(this.root).catalog(input, isCurrent);
+  }
+  async inspect(kind = "codex", owner?: string) {
+    if (kind.startsWith("llm:"))
+      return new ModelDirectory(this.root).inspect(kind, owner);
     return inspectRuntime(kind, exec);
   }
   async runtime() {
@@ -64,7 +77,7 @@ export class LocalRunner {
     return info.reason ? "" : info.version;
   }
   async preview(a: RemoteAccount, i: { repo: string }, kind = "codex") {
-    const { version: runtime, reason } = await this.inspect(kind);
+    const { version: runtime, reason } = await this.inspect(kind, digest(a));
     check(!reason, reason);
     try {
       const remote = origin(a, i);

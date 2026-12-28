@@ -36,7 +36,6 @@ export default function Preferences({
     return (
       <>
         <h1>Bots</h1>
-        <FlowRuntime {...{ session, api, t, update }} />
         <BotEditor {...{ session, api, update, t }} />
       </>
     );

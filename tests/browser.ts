@@ -176,6 +176,8 @@ try {
   await p.getByText("已加载的议题中无匹配结果").waitFor();
   await p.getByLabel("Clear", { exact: true }).click();
   await click("Bots");
+  await p.getByLabel("review instructions").waitFor();
+  assert.equal(await p.locator('input[name="flow-runtime"]').count(), 0);
   await shot("bots");
   const review = p
     .locator("section")
@@ -223,6 +225,11 @@ try {
   await p.setViewportSize({ width: 1024, height: 768 });
   await p.getByRole("button", { name: "设置", exact: true }).click();
   await p.getByRole("combobox", { name: "语言" }).selectOption("en");
+  await p.getByRole("heading", { name: "FlowAgent runtime" }).waitFor();
+  assert.equal(
+    await p.locator('input[name="flow-runtime"]:checked').count(),
+    1,
+  );
   await shot("settings");
   await click("Issues");
   await p.getByText("Assigned to me").waitFor();
