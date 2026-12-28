@@ -170,6 +170,12 @@ importers:
         specifier: ^1.32.2
         version: 1.32.3(zod@4.6.7)
     devDependencies:
+      '@babel/parser':
+        specifier: 7.29.21
+        version: 7.29.21
+      '@babel/types':
+        specifier: 7.29.20
+        version: 7.29.20
       '@changesets/cli':
         specifier: 3.2.0
         version: 3.2.0

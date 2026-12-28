@@ -21,18 +21,21 @@
     "lint": "oxlint --deny-warnings .",
     "lint:fix": "oxlint --fix --deny-warnings .",
     "typecheck": "pnpm --dir apps/web exec tsr generate && tsc --noEmit",
-    "check": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm format:check && pnpm lint && pnpm check:architecture && pnpm typecheck && pnpm test",
     "check:staged": "lefthook run pre-commit",
     "hooks:install": "lefthook install",
     "commitlint": "commitlint",
     "changeset": "changeset",
     "release:status": "changeset status --since origin/main",
-    "release:version": "changeset version && pnpm install --lockfile-only && pnpm format"
+    "release:version": "changeset version && pnpm install --lockfile-only && pnpm format",
+    "check:architecture": "node scripts/check-architecture.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.21",
+    "@babel/types": "7.29.20",
     "@changesets/cli": "3.2.0",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",

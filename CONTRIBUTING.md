@@ -10,7 +10,7 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-The first command checks formatting, lint, types and automated tests. The browser suite builds the app and starts temporary demo servers. Screenshots go to `outputs/acceptance/` and route recordings to `outputs/routes/`. Review them before sharing. Keep credentials, local history and real patches out of bug reports.
+The first command checks formatting, lint, workspace boundaries, types and automated tests. The browser suite builds the app and starts temporary demo servers. Screenshots go to `outputs/acceptance/` and route recordings to `outputs/routes/`. Review them before sharing. Keep credentials, local history and real patches out of bug reports.
 
 Run `pnpm format` to apply Oxfmt. Oxlint treats warnings as failures. Lefthook checks staged files on commit and runs `pnpm check` before push. If your checkout has no hooks, run `pnpm hooks:install`.
 
@@ -23,6 +23,20 @@ Use TypeScript for source, scripts, configuration and tests. Node 24 runs the se
 - Depend on the smallest interface a caller needs. Keep run projection independent of storage. Add provider-specific behavior behind [DraftAdapter](packages/providers/src/remote/drafts.ts). Keep legacy plan reconstruction independent of live runtime availability.
 - Place package tests beside the implementation. Vitest discovers `packages/**/*.test.mts` and `tests/**/*.test.mts`. Node runs `tests/*.test.ts`. Use `tests/fixtures` for shared test builders.
 - Implement checkout and Git inspection in [the Git provider](packages/providers/git). Runner code imports these modules via `@workhub/providers/git/`. Keep publication policy and approval checks in Runner.
+
+### Workspace dependencies
+
+Run `pnpm check:architecture` for a fast check. Each workspace owns its `src` directory. Expose stable subpaths through explicit `package.json` exports. Import other workspaces through these subpaths and declare each dependency in the consuming manifest.
+
+| Consumer                            | Allowed internal dependencies                                    |
+| ----------------------------------- | ---------------------------------------------------------------- |
+| Web                                 | Contracts and the type-only `@workhub/server/api` Hono interface |
+| Server                              | Runner, Agent, Providers, Contracts                              |
+| Runner                              | Agent, Providers, Runtime, Database, Contracts                   |
+| Agent, Providers, Runtime, Database | Contracts                                                        |
+| Contracts                           | None                                                             |
+
+The [architecture check](scripts/architecture.ts) validates manifests and source imports, including literal dynamic imports. It rejects workspace cycles and eager module cycles. Type-only edges and lazy imports do not initialize modules, so they are excluded from the eager cycle check. Keep integration tests in `tests/` where they can exercise internal modules.
 
 ## Where to make a change
 
