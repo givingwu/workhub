@@ -24,7 +24,11 @@ pnpm demo
 
 打开[演示工作台](http://127.0.0.1:4318)，选择 GitHub，找到 payments-web #248「刷新后保留所选币种」。点击「启动运行」，预览后确认启动。等到写入请求出现，选择「批准一次」，再到「变更」里查看补丁。运行和报告使用模拟数据，重启后重置。
 
-要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。预览要求 Git 已可通过 HTTPS 读取仓库，且 Codex CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在新 Run 的预览里显示。
+在连接页选择「打开本地文件夹」，通过 Runner 所在机器的系统对话框选择目录（Linux 需要 Zenity）。Workhub 在本机保存目录路径，只读扫描当前目录和子目录的 Git 工作树，跳过符号链接和 Git 元数据。演示模式使用示例目录。远端议题和运行需要连接对应平台。
+
+在登录页直接选择最近使用的工作区，或点击侧栏底部账号切换账号和目录。旁边的齿轮打开设置，可在「运行记录」查看历史。Workhub 复核本机 CLI 身份，不保存登录凭据。同一主机有多个账号时，先在 CLI 选中目标账号。设置支持跟随系统主题，FlowAgent 主调度可按账号选择 Codex 或 Claude Code。其他识别到的 CLI 仅展示安装状态。
+
+要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。GitHub Enterprise Server 可在连接页输入 HTTPS 实例域名，先用 `gh auth login --hostname <主机名>` 登录。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。预览要求 Git 已可通过 HTTPS 读取仓库，且主调度和所选 Bot 使用的 CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在新 Run 的预览里显示。
 
 ## 当前边界
 

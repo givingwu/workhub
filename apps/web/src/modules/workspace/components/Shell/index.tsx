@@ -124,7 +124,7 @@ function Shell({
   const error = actionError || sessionError;
   const { i18n, t: translate } = useTranslation();
   const en = i18n.language === "en";
-  const { dark, setDark } = usePreferences();
+  const { dark, setTheme } = usePreferences();
   const location = useLocation();
   const navigate = useNavigate();
   const router = useRouter();
@@ -171,7 +171,6 @@ function Shell({
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.lang = en ? "en" : "zh";
 
-    localStorage.theme = dark ? "dark" : "light";
     localStorage.lang = en ? "en" : "zh";
   }, [dark, en]);
   useEffect(() => {
@@ -334,7 +333,7 @@ function Shell({
     <Button
       variant={account ? "ghost" : "outline"}
       aria-label={translate("theme")}
-      onClick={() => setDark(!dark)}
+      onClick={() => setTheme(dark ? "light" : "dark")}
     >
       {dark ? <Moon /> : <Sun />}
       {!account && (dark ? t("深色", "Dark") : t("浅色", "Light"))}
@@ -503,7 +502,7 @@ function Shell({
     ).values(),
   ].reverse();
   const todo = latest.filter(attention);
-  const activity = view === "settings";
+  const activity = view === "settings" && q.get("tab") === "activity";
   const context: Workspace = {
     board: {
       t,
@@ -527,8 +526,7 @@ function Shell({
       },
     },
     preferences: {
-      language,
-      disconnect,
+      activity,
       session: signedIn,
       api,
       t,

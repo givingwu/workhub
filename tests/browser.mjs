@@ -181,7 +181,7 @@ try {
   await shot("bots-mobile");
   await p.setViewportSize({ width: 1024, height: 768 });
   await p.getByRole("button", { name: "设置", exact: true }).click();
-  await click("简体中文");
+  await p.getByRole("combobox", { name: "语言" }).selectOption("en");
   await shot("settings");
   await click("Issues");
   await p.getByText("Assigned to me").waitFor();

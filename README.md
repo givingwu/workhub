@@ -26,7 +26,11 @@ The demo uses simulated runs and reports. Restart the server to reset it.
 
 ## Connect your own repository
 
-Read the [security notes](SECURITY.md) first. From the built checkout, run `pnpm start` and open [Workhub](http://127.0.0.1:4317). Sign in locally with `gh` or `glab`, make sure Git can read the repository over HTTPS and sign in to the Codex CLI. You can choose a self-managed GitLab host on the connection screen.
+Choose **Open local folder** to browse Git worktrees on the Runner machine using the system picker (Zenity on Linux). Workhub saves the directory path locally and scans subfolders, skipping symlinks and Git metadata. The demo uses sample folders. Remote issues and runs require a platform account.
+
+Select a recent workspace on the welcome screen, or click the account at the bottom of the sidebar to switch accounts or folders. The gear opens **Settings**. Choose **Activity** for run history. Workhub verifies the local CLI identity without storing credentials. For multiple accounts on one host, select the matching identity in the CLI first. Settings also offers system theme sync and an account-specific FlowAgent runtime (Codex or Claude Code). Other detected CLIs are listed for information only.
+
+Read the [security notes](SECURITY.md) first. From the built checkout, run `pnpm start` and open [Workhub](http://127.0.0.1:4317). Sign in locally with `gh` or `glab`, make sure Git can read the repository over HTTPS and sign in to the CLIs used by FlowAgent and the selected Bots. You can choose a self-managed GitLab host on the connection screen.
 
 Confirming a real run allows the configured model to process task and repository context. Local checks can execute repository code. A write approval covers one step in a separate checkout. Runs default to local only. The Acceptance tab exports a standalone HTML report. To publish after verification, configure [trusted checks and delivery scope](docs/runner.md#delivery), select Draft and review the branch and public checklist before starting. This can trigger CI. Workhub does not merge or close issues.
 

@@ -40,13 +40,30 @@ export const queries = new QueryClient({
     },
   },
 });
+export type Theme = "light" | "dark" | "system";
+const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+const initialTheme: Theme =
+  localStorage.theme === "light" || localStorage.theme === "dark"
+    ? localStorage.theme
+    : "system";
+const isDark = (theme: Theme) =>
+  theme === "system" ? systemDark.matches : theme === "dark";
 export const usePreferences = create<{
+  theme: Theme;
   dark: boolean;
-  setDark: (dark: boolean) => void;
+  setTheme: (theme: Theme) => void;
 }>((set) => ({
-  dark: localStorage.theme === "dark",
-  setDark: (dark) => set({ dark }),
+  theme: initialTheme,
+  dark: isDark(initialTheme),
+  setTheme: (theme) => {
+    localStorage.theme = theme;
+    set({ theme, dark: isDark(theme) });
+  },
 }));
+systemDark.addEventListener("change", () => {
+  if (usePreferences.getState().theme === "system")
+    usePreferences.setState({ dark: systemDark.matches });
+});
 void i18n.use(initReactI18next).init({
   lng: localStorage.lang === "en" ? "en" : "zh",
   fallbackLng: "zh",
