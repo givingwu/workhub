@@ -26,7 +26,7 @@ The demo uses simulated runs and reports. Restart the server to reset it.
 
 ## Connect your own repository
 
-Choose **Open local folder** to browse Git worktrees on the Runner machine using the system picker (Zenity on Linux). Workhub saves the directory path locally and scans subfolders, skipping symlinks and Git metadata. The demo uses sample folders. Remote issues and runs require a platform account.
+Choose **Open local folder** to browse independent Git repositories on the Runner machine using the system picker (Zenity on Linux). Workhub saves the directory path locally and scans subfolders, skipping hidden directories, symlinks, node_modules, linked worktrees and submodules. The demo uses sample folders. Remote issues and runs require a platform account.
 
 Select a recent workspace on the welcome screen, or click the account at the bottom of the sidebar to switch accounts or folders. The gear opens **Settings**. Choose **Activity** for run history. Workhub verifies the local CLI identity without storing credentials. For multiple accounts on one host, select the matching identity in the CLI first. Settings also offers system theme sync and an account-specific FlowAgent runtime (Codex or Claude Code). Other detected CLIs are listed for information only.
 

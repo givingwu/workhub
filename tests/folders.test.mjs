@@ -18,7 +18,7 @@ import {
   restoreAccounts,
 } from "../apps/server/workspaces.mjs";
 
-test("discover nested checkouts and submodules without following links", async (t) => {
+test("discover independent repositories but skip hidden trees, linked checkouts and dependencies", async (t) => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), "workhub-folders-")),
   );
@@ -28,6 +28,15 @@ test("discover nested checkouts and submodules without following links", async (
   await mkdir(sub, { recursive: true });
   for (const cwd of [root, sub])
     await exec("git", ["init", "-b", "test"], { cwd });
+  for (const path of [
+    ".hidden",
+    ".worktrees/checkout",
+    "node_modules/vendor",
+  ]) {
+    const dir = join(root, path);
+    await mkdir(dir, { recursive: true });
+    await exec("git", ["init", "-b", "test"], { cwd: dir });
+  }
   const link = join(root, "linked");
   await mkdir(link);
   await writeFile(join(link, ".git"), "gitdir: ../other");
@@ -36,10 +45,10 @@ test("discover nested checkouts and submodules without following links", async (
   const { repos } = await scanFolder(root);
   assert.deepEqual(
     repos.map((r) => r.name),
-    [basename(root), basename(root) + "/linked", basename(root) + "/team/app"],
+    [basename(root), basename(root) + "/team/app"],
   );
-  assert.equal(repos[2].branch, "test");
-  assert.equal(repos[2].icon, undefined);
+  assert.equal(repos[1].branch, "test");
+  assert.equal(repos[1].icon, undefined);
   await assert.rejects(scanFolder(join(sub, "cycle")), /FOLDER/);
 });
 test("provider project avatars support relative HTTPS URLs and reject unsafe sources", async () => {

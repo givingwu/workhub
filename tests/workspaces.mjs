@@ -115,7 +115,15 @@ try {
   await btn("打开其他工作区").click();
   await btn("打开本地文件夹").click();
   await btn("重新扫描").waitFor();
-  await p.getByText("Demo/services/api", { exact: true }).waitFor();
+  const localApi = p.locator('main [title="Demo/services/api"]');
+  await localApi.waitFor();
+  assert.equal(await localApi.locator(".font-medium").innerText(), "api");
+  assert.equal(
+    await p.locator('aside [title="Demo/services/api"]').innerText(),
+    "api",
+  );
+  await localApi.click();
+  await btn("全部仓库").click();
   await shot("local");
   await btn("设置").click();
   await btn("重新检测环境").waitFor();

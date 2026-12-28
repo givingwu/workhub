@@ -43,21 +43,14 @@ async function smallFile(path, limit) {
   if (stat?.isFile() && stat.size <= limit)
     return readFile(path).catch(() => null);
 }
-async function repository(dir, root, entries, git) {
-  let branch;
-  if (git.isDirectory()) {
-    const head = (await smallFile(join(dir, ".git", "HEAD"), 1024))
-      ?.toString()
-      .trim();
-    branch =
-      head?.match(/^ref: refs\/heads\/(.+)$/)?.[1] ??
-      head?.match(/^[a-f0-9]{40,64}$/)?.[0].slice(0, 10);
-    if (!branch) return;
-  } else if (
-    !git.isFile() ||
-    !/^gitdir: .+/.test(String(await smallFile(join(dir, ".git"), 4096)))
-  )
-    return;
+async function repository(dir, root, entries) {
+  const head = (await smallFile(join(dir, ".git", "HEAD"), 1024))
+    ?.toString()
+    .trim();
+  const branch =
+    head?.match(/^ref: refs\/heads\/(.+)$/)?.[1] ??
+    head?.match(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/)?.[0].slice(0, 10);
+  if (!branch) return;
   const name = relative(root, dir).split(sep).join("/") || ".";
   const icon = entries.find(
     (e) => e.isFile() && /^(favicon|icon|logo)\.png$/i.test(e.name),
@@ -88,7 +81,9 @@ export async function scanFolder(root) {
     }
     const git = entries.find((e) => e.name === ".git");
     if (git) {
-      const repo = await repository(dir, root, entries, git);
+      // Linked worktrees and submodules point to another Git directory.
+      if (!git.isDirectory()) return;
+      const repo = await repository(dir, root, entries);
       if (repo)
         repos.push({
           ...repo,
@@ -96,7 +91,11 @@ export async function scanFolder(root) {
         });
     }
     for (const entry of entries)
-      if (entry.isDirectory() && entry.name !== ".git")
+      if (
+        entry.isDirectory() &&
+        !entry.name.startsWith(".") &&
+        entry.name !== "node_modules"
+      )
         dirs.push(join(dir, entry.name));
   }
   while (dirs.length) await Promise.all(dirs.splice(-16).map(visit));

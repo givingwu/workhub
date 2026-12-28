@@ -5,6 +5,7 @@ import ProjectIcon from "../ProjectIcon";
 export type Project = Exclude<Result<"projects">[number], string>;
 export default function LocalRepositories({
   items,
+  projectLabel,
   repo,
   t,
   open,
@@ -13,6 +14,7 @@ export default function LocalRepositories({
   search,
 }: {
   items: Project[];
+  projectLabel: (path: string) => string;
   repo: string;
   t: T;
   open: (repo: string) => void;
@@ -34,12 +36,6 @@ export default function LocalRepositories({
           {t("重新扫描", "Rescan")}
         </button>
       </div>
-      <p className="text-muted">
-        {t(
-          "只读浏览所选目录中的 Git 仓库。查看远端议题请切换至对应平台账号。",
-          "Browse Git repositories in this folder. Switch to a platform account for remote issues.",
-        )}
-      </p>
       {!!items[0]?.skipped && (
         <p role="alert">
           {t("无法读取的目录数", "Unreadable folders")} · {items[0].skipped}
@@ -53,25 +49,29 @@ export default function LocalRepositories({
       {!matches.length && !loading && (
         <p>{t("没有找到匹配的 Git 仓库", "No matching Git repositories")}</p>
       )}
-      <div className="grid gap-3 lg:grid-cols-2">
-        {matches.map((item) => (
-          <button
-            key={item.name}
-            className="panel text-left hover:bg-wash"
-            onClick={() => open(repo ? "" : item.name)}
-          >
-            <span className="row font-medium">
+      {!!matches.length && (
+        <div className="divide-y border rounded-xl overflow-hidden">
+          {matches.map((item) => (
+            <button
+              key={item.name}
+              title={item.name}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-wash"
+              onClick={() => open(repo ? "" : item.name)}
+            >
               <ProjectIcon src={item.icon} />
-              {item.name}
-            </span>
-            <span className="row hint">
-              <GitBranch />
-              {item.branch ||
-                t("链接工作树或子模块", "Linked worktree or submodule")}
-            </span>
-          </button>
-        ))}
-      </div>
+              <span className="flex-1 min-w-0 truncate font-medium">
+                {projectLabel(item.name)}
+              </span>
+              {item.branch && (
+                <span className="row hint max-w-[40%]">
+                  <GitBranch />
+                  <span className="truncate">{item.branch}</span>
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

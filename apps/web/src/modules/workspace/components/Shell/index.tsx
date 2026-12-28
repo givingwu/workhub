@@ -242,6 +242,13 @@ function Shell({
     }
     return duplicates;
   }, [projects]);
+  function projectLabel(path: string) {
+    const name = short(path) ?? path;
+    if (!duplicateNames.has(name)) return name;
+    if (!local) return path;
+    const parent = path.split("/").slice(1, -1).join("/");
+    return parent ? name + " · " + parent : name;
+  }
   const loading = projectQuery.isFetching;
   const more = projectQuery.hasNextPage;
   const projectError = projectQuery.error?.message;
@@ -641,9 +648,7 @@ function Shell({
                         onClick={() => home("board", p)}
                       >
                         <ProjectIcon src={projectMap.get(p)?.icon} />
-                        <span className="truncate">
-                          {duplicateNames.has(short(p) ?? p) ? p : short(p)}
-                        </span>
+                        <span className="truncate">{projectLabel(p)}</span>
                       </button>
                     ))}
                   {projectQuery.isPending && loading && (
@@ -692,7 +697,7 @@ function Shell({
               )
             }
           >
-            {short(repo) ||
+            {(local ? projectLabel(repo) : short(repo)) ||
               nav.find((n) => n[0] === view && view !== "board")?.[1] ||
               t("所有项目", "All projects")}
           </button>
@@ -780,6 +785,7 @@ function Shell({
               projectError ? null : (
                 <LocalRepositories
                   items={Array.from(projectMap.values())}
+                  projectLabel={projectLabel}
                   {...{ repo, t, loading }}
                   open={(path) => home("board", path)}
                   search={deferredSearch}
