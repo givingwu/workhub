@@ -43,7 +43,6 @@ import {
   Sun,
   Moon,
   ArrowRight,
-  ArrowUpRight,
   PanelLeft,
   Search,
   Link2,
@@ -51,9 +50,9 @@ import {
   Inbox,
   Bot,
   Settings,
+  FolderGit2,
   ChevronDown,
   X,
-  ChevronsUpDown,
 } from "lucide-react";
 import { message } from "@/locales/workspace";
 import {
@@ -65,8 +64,10 @@ import {
 } from "@/models/Workspace.model";
 import ProviderLogo from "../ProviderLogo";
 import ProjectIcon from "../ProjectIcon";
-type Project = Exclude<Result<"projects">[number], string>;
-import GitLabConnect from "../GitLabConnect";
+import LocalRepositories, { type Project } from "../LocalRepositories";
+import AccountBar from "../AccountBar";
+import SavedAccounts from "../SavedAccounts";
+import ProviderConnect from "../ProviderConnect";
 
 function Brand() {
   return (
@@ -115,6 +116,11 @@ function Shell({
       "resolve" | "connect" | "switch" | "reload"
     >("reload"),
     [actionError, setError] = useState("");
+  const retryTarget = useRef<{
+    key?: string;
+    provider?: Account["provider"];
+    host?: string;
+  }>({});
   const error = actionError || sessionError;
   const { i18n, t: translate } = useTranslation();
   const en = i18n.language === "en";
@@ -146,6 +152,7 @@ function Shell({
     repo = q.get("repo") || "",
     number = Number(q.get("issue")),
     view = q.get("view") || "board";
+  const local = account?.provider === "Local";
   const go: Go = (data, replace = false) => {
     const p = new URLSearchParams(q);
     for (const [k, v] of Object.entries(data)) {
@@ -163,6 +170,7 @@ function Shell({
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
     document.documentElement.lang = en ? "en" : "zh";
+
     localStorage.theme = dark ? "dark" : "light";
     localStorage.lang = en ? "en" : "zh";
   }, [dark, en]);
@@ -189,15 +197,16 @@ function Shell({
     };
   }, []);
   const fail = (error: Error) => setError(error.message);
-  async function connect(
-    provider?: Exclude<Account["provider"], "Local">,
-    host?: string,
-  ) {
+  async function connect(provider?: Account["provider"], host?: string) {
+    retryTarget.current = { provider, host };
     retryAs("connect");
     setBusy(true);
     setError("");
     try {
-      if (provider) await sessionApi.connect({ provider, host });
+      if (provider === "Local") {
+        if (!(await sessionApi.folder()).opened) return;
+        home();
+      } else if (provider) await sessionApi.connect({ provider, host });
       await refreshSession();
     } catch (e) {
       fail(e as Error);
@@ -213,7 +222,7 @@ function Shell({
     queryFn: ({ pageParam, signal }) =>
       api.projects({ page: pageParam }, signal),
     getNextPageParam: (page, _pages, pageNumber) =>
-      page.length === 20 ? pageNumber + 1 : undefined,
+      !local && page.length === 20 ? pageNumber + 1 : undefined,
   });
   const projectMap = useMemo(() => {
     const map = new Map<string, Project>();
@@ -298,11 +307,16 @@ function Shell({
       resolveBusy(false);
     }
   }
-  async function disconnect() {
+  async function changeAccount(key?: string) {
+    if (busy) return;
+    setError("");
+    if (innerWidth < 900) setShow(false);
+    retryTarget.current = { key };
     retryAs("switch");
     setBusy(true);
     try {
-      await sessionApi.disconnect();
+      if (key) await sessionApi.switchAccount({ key, owner });
+      else await sessionApi.disconnect();
       home();
       await queries.resetQueries({
         queryKey: sessionOptions.queryKey,
@@ -314,6 +328,7 @@ function Shell({
       setBusy(false);
     }
   }
+  const disconnect = () => changeAccount();
   const deferredSearch = useDeferredValue(search);
   const theme = (
     <Button
@@ -344,9 +359,14 @@ function Shell({
         className="btn"
         onClick={() => {
           setError("");
-          if (!account) void connect();
+          if (retryAction === "switch")
+            void changeAccount(retryTarget.current.key);
+          else if (!account)
+            void connect(
+              retryTarget.current.provider,
+              retryTarget.current.host,
+            );
           else if (retryAction === "resolve") void resolve();
-          else if (retryAction === "switch") void disconnect();
           else refreshWorkspace();
         }}
       >
@@ -360,61 +380,87 @@ function Shell({
     </div>
   );
 
-  if (!signedIn || !account)
+  if (!signedIn || !account) {
+    const accounts = session?.accounts;
+    const available = hosts.filter(
+      (host) =>
+        host !== "gitlab.com" &&
+        !accounts?.some(
+          (item) =>
+            item.account.provider === "GitLab" && item.account.host === host,
+        ),
+    );
     return (
-      <main className="min-h-dvh bg-wash grid place-items-center p-4 pt-20">
-        <div className="absolute top-7 right-7 row">
+      <main className="min-h-dvh bg-wash flex flex-col px-4 pb-10">
+        <div className="row justify-end py-5 sm:px-3">
           {language}
           {theme}
         </div>
-        <section className="panel w-full max-w-[466px] !p-6 sm:!p-8 shadow-sm -mt-7">
-          <Brand />
-          <h1 className="mt-6 mb-5">
-            {t("连接代码平台", "Connect a code platform")}
-          </h1>
-          <p className="text-muted">
-            {session?.demo
-              ? t(
-                  "演示模式 · 使用模拟账号、仓库和运行，不连接外部服务。",
-                  "Demo · Simulated account, repositories and runs.",
-                )
-              : t(
-                  "连接一个代码平台，查看分配给你的议题。Workhub 会检查服务器所在机器上的 CLI 登录状态。",
-                  "Connect to see your issues. Workhub checks the CLI sign-in on this machine.",
-                )}
-          </p>
-          {alert}
-          {busy && <Skeleton kind="line" />}
-          <button
-            className="primary w-full min-h-11 !text-[15px] !px-4"
-            disabled={busy}
-            onClick={() => connect("GitHub")}
-          >
-            <ProviderLogo gh />
-            {t("连接 GitHub", "Connect GitHub")}
-            <ArrowRight className="ml-auto" />
-          </button>
-          <GitLabConnect
-            hosts={hosts}
-            {...{ busy, t, connect }}
-            clear={() => setError("")}
-          />
-          <div className="border-t pt-5 text-muted text-[13px]">
-            {t(
-              "无需在此粘贴密码或访问令牌。",
-              "No password or access token needed here.",
+        <section className="mx-auto my-auto w-full min-w-0 max-w-[420px] rounded-2xl border bg-paper p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="flex items-center justify-between">
+            <Brand />
+            {session?.demo && (
+              <span className="hint rounded-md bg-tone px-2 py-1">
+                {t("演示模式", "Demo")}
+              </span>
             )}
           </div>
-          <details>
-            <summary className="text-good text-[13px] flex items-center">
-              {t("登录帮助", "Sign-in help")}
-              <ArrowUpRight />
-            </summary>
-            <pre className="mt-3">
-              gh auth login
-              <br />
-              glab auth login --hostname {hosts[0] || "gitlab.com"}
-            </pre>
+          <h1>
+            {accounts?.length
+              ? t("选择工作区", "Choose a workspace")
+              : t("打开工作区", "Open workspace")}
+          </h1>
+          {alert}
+          {busy && <Skeleton kind="line" />}
+          <SavedAccounts {...{ accounts, t, busy }} onSwitch={changeAccount} />
+          {!!available.length && (
+            <section className="space-y-2">
+              <h3 className="hint px-2">
+                {t("本机已登录", "Signed in locally")}
+              </h3>
+              {available.map((host) => (
+                <button
+                  key={host}
+                  className="row w-full border rounded-xl p-3 hover:bg-tone"
+                  disabled={busy}
+                  onClick={() => connect("GitLab", host)}
+                >
+                  <ProviderLogo gh={false} />
+                  <span className="truncate">{host}</span>
+                  <ArrowRight className="ml-auto text-muted" />
+                </button>
+              ))}
+            </section>
+          )}
+          <div className="space-y-2">
+            {!!(accounts?.length || available.length) && (
+              <h3 className="hint px-2">{t("其他方式", "More options")}</h3>
+            )}
+            <ProviderConnect
+              {...{ hosts, busy, t, connect }}
+              clear={() => setError("")}
+            />
+          </div>
+          <details className="border-t pt-4 text-[13px] text-muted">
+            <summary>{t("登录帮助", "Sign-in help")}</summary>
+            <p className="mt-3">
+              {session?.demo
+                ? t(
+                    "仅使用模拟账号、仓库和运行。",
+                    "Accounts, repositories and runs are simulated.",
+                  )
+                : t(
+                    "Workhub 使用本机 CLI 登录状态。可在终端执行以下命令。",
+                    "Workhub uses your local CLI session. Run these commands in a terminal.",
+                  )}
+            </p>
+            {!session?.demo && (
+              <pre className="mt-3">
+                gh auth login
+                <br />
+                glab auth login --hostname {hosts[0] || "gitlab.com"}
+              </pre>
+            )}
           </details>
           {error && !session && (
             <button className="btn" onClick={disconnect}>
@@ -422,9 +468,12 @@ function Shell({
             </button>
           )}
         </section>
+        <div className="h-8 shrink-0" />
       </main>
     );
+  }
   function warm(path: string) {
+    if (local) return;
     clearTimeout(warmTimer.current);
     warmTimer.current = window.setTimeout(() => {
       if (owner === currentOwner())
@@ -436,7 +485,11 @@ function Shell({
   }
   const gh = account.provider === "GitHub";
   const nav = [
-    ["board", t("议题", "Issues"), CircleDot],
+    [
+      "board",
+      local ? t("本地仓库", "Local repositories") : t("议题", "Issues"),
+      local ? FolderGit2 : CircleDot,
+    ],
     ["attention", t("待处理", "Needs attention"), Inbox],
     ["bots", "Bots", Bot],
     ["settings", t("设置", "Settings"), Settings],
@@ -450,6 +503,7 @@ function Shell({
     ).values(),
   ].reverse();
   const todo = latest.filter(attention);
+  const activity = view === "settings";
   const context: Workspace = {
     board: {
       t,
@@ -473,11 +527,12 @@ function Shell({
       },
     },
     preferences: {
+      language,
+      disconnect,
       session: signedIn,
       api,
       t,
-      language,
-      disconnect,
+
       states,
       go,
       update: (next) => {
@@ -537,7 +592,9 @@ function Shell({
               {t("工作区", "Workspace")}
               {signedIn.demo ? " · Demo" : ""}
             </div>
-            <div className="space-y-1">{nav.slice(0, 3).map(navButton)}</div>
+            <div className="space-y-1">
+              {nav.slice(0, local ? 1 : 3).map(navButton)}
+            </div>
             <div className="row justify-between border-t mt-5 pt-4 px-2.5 mb-2 hint">
               {t("项目", "Projects")}
               <button
@@ -560,8 +617,10 @@ function Shell({
             )}
             <button className="nav font-medium" onClick={() => setFold(!fold)}>
               <ChevronDown className={fold ? "-rotate-90" : ""} />
-              <ProviderLogo gh={gh} />
-              {account.provider}
+              {local ? <FolderGit2 /> : <ProviderLogo gh={gh} />}
+              <span className="truncate">
+                {local ? account.login : account.provider}
+              </span>
             </button>
             <div className="overflow-y-auto grow">
               {!fold && (
@@ -610,35 +669,13 @@ function Shell({
                 </>
               )}
             </div>
-            {navButton(nav[3])}
-            <button
-              className="row border-t mt-1 pt-3 px-2 text-left"
-              onClick={() => home("settings")}
-            >
-              <span
-                aria-hidden="true"
-                className="relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-tone text-xs uppercase"
-              >
-                {account.login.slice(0, 2)}
-                {signedIn.avatarUrl && (
-                  <img
-                    key={signedIn.avatarUrl}
-                    src={signedIn.avatarUrl}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="absolute inset-0 size-full bg-tone object-cover"
-                    onError={(event) => {
-                      event.currentTarget.hidden = true;
-                    }}
-                  />
-                )}
-              </span>
-              <span className="flex-1 truncate text-[13px] font-medium">
-                @{account.login}
-                <span className="block hint truncate">{account.host}</span>
-              </span>
-              <ChevronsUpDown />
-            </button>
+            <AccountBar
+              session={signedIn}
+              {...{ busy, t }}
+              settings={view === "settings"}
+              onSettings={() => home("settings")}
+              onSwitch={changeAccount}
+            />
           </aside>
         </>
       )}
@@ -668,7 +705,7 @@ function Shell({
             className="ml-auto row rounded-lg bg-wash px-2 border w-[40%] max-w-[262px] text-muted"
             onSubmit={(e) => {
               e.preventDefault();
-              if (search.includes("://")) resolve();
+              if (!local && search.includes("://")) resolve();
               else home("board", repo);
             }}
           >
@@ -677,7 +714,11 @@ function Shell({
               aria-label="Search or paste URL"
               ref={input}
               className="bg-transparent w-full border-0 shadow-none text-[13px] px-0 py-1.5"
-              placeholder={t("搜索或粘贴链接…", "Search or paste link…")}
+              placeholder={
+                local
+                  ? t("搜索仓库", "Search repositories")
+                  : t("搜索或粘贴链接…", "Search or paste link…")
+              }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -685,12 +726,14 @@ function Shell({
               ⌘ K
             </kbd>
           </form>
-          <button
-            title={t("打开链接", "Open link")}
-            onClick={() => (search ? resolve() : input.current?.focus())}
-          >
-            <Link2 />
-          </button>
+          {!local && (
+            <button
+              title={t("打开链接", "Open link")}
+              onClick={() => (search ? resolve() : input.current?.focus())}
+            >
+              <Link2 />
+            </button>
+          )}
           {theme}
         </header>
         <div className="p-4 md:px-6 md:py-5 space-y-4 [overflow-wrap:anywhere]">
@@ -726,18 +769,26 @@ function Shell({
             </div>
           )}
           <WorkspaceContext value={context} key={signedIn.owner}>
-            {(view === "settings" || view === "attention") &&
-            !number &&
-            statesPending ? (
+            {(activity || view === "attention") && !number && statesPending ? (
               <Skeleton kind="list" />
             ) : !number &&
               ((view === "board" &&
                 !repo &&
                 projectError &&
                 !projects.length) ||
-                ((view === "settings" || view === "attention") &&
+                ((activity || view === "attention") &&
                   stateError &&
-                  !states.length)) ? null : (
+                  !states.length)) ? null : local && view !== "settings" ? (
+              projectError ? null : (
+                <LocalRepositories
+                  items={Array.from(projectMap.values())}
+                  {...{ repo, t, loading }}
+                  open={(path) => home("board", path)}
+                  search={deferredSearch}
+                  refresh={refreshWorkspace}
+                />
+              )
+            ) : (
               <Outlet />
             )}
           </WorkspaceContext>

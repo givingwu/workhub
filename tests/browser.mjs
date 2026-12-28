@@ -180,7 +180,7 @@ try {
   await p.setViewportSize({ width: 390, height: 844 });
   await shot("bots-mobile");
   await p.setViewportSize({ width: 1024, height: 768 });
-  await click("设置");
+  await p.getByRole("button", { name: "设置", exact: true }).click();
   await click("简体中文");
   await shot("settings");
   await click("Issues");

@@ -197,8 +197,8 @@ try {
     ["approval", "running"].includes(s.status),
   ))
     await demoPost("stop", ref(active));
-  await button("设置").click();
   await button("切换账号").click();
+  await button("打开其他工作区").click();
   await button("连接 GitLab").waitFor();
   const lists = [];
   p.on("request", (req) => {
