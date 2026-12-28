@@ -1,3 +1,4 @@
+import { detectTools } from "./workspaces.mjs";
 import {
   settings,
   saveSettings,
@@ -84,15 +85,20 @@ async function api(action, b) {
   // The internal SSE subscription needs identity only, even on reconnect.
   if (action === "events") return { account };
   if (action !== "session") check(b.owner === digest(account), "AUTH");
-  if (["session", "bots", "capabilities"].includes(action)) {
-    const [info, claude] = await Promise.all([
+  if (["session", "bots", "capabilities", "flowRuntime"].includes(action)) {
+    const [info, claude, detected] = await Promise.all([
       demo
         ? runner.runtime().then((version) => ({ version, reason: null }))
         : adapter.inspect(),
       demo ? { version: "Claude · demo" } : adapter.inspect("claude"),
+      demo ? [] : detectTools(),
     ]);
     const runtimes = { codex: info, claude };
     check(equal(account, engine.get("account")), "AUTH");
+    if (action === "flowRuntime") {
+      check(!runtimes[b.kind].reason, runtimes[b.kind].reason);
+      engine.put("flowRuntime:" + digest(account), b.kind);
+    }
     const config =
       action === "bots"
         ? saveSettings(engine, account, b)
@@ -102,7 +108,9 @@ async function api(action, b) {
       avatarUrl,
       demo,
       ...config,
-      runtime: info.version,
+      runtime: runtimes[config.flowRuntime].version,
+      runtimes,
+      detected,
       roster: config.editor.entries.map((b) => describe(b, runtimes)),
       candidates: catalog(config, info.version, info.reason, runtimes),
     };

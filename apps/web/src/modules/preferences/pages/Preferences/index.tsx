@@ -1,8 +1,6 @@
-import { useState } from "react";
+import FlowRuntime from "../../components/FlowRuntime";
 import { ExternalLink } from "lucide-react";
 import BotEditor from "../../components/BotEditor";
-import { Skeleton } from "@/components/Skeleton";
-import { message } from "@/locales/workspace";
 import {
   key,
   type Session,
@@ -32,8 +30,6 @@ export default function Preferences({
   update: (s: Session) => void;
   go: Go;
 }) {
-  const [checking, check] = useState(false),
-    [notice, notify] = useState("");
   return (
     <>
       <h1>{bots ? "Bots" : t("设置", "Settings")}</h1>
@@ -51,48 +47,7 @@ export default function Preferences({
           </div>
         </div>
       )}
-      <div className="panel">
-        <h2>Local Runner · {session.runtime || message("BOT", t)}</h2>
-        <p className="text-muted">
-          FlowAgent · ReAct ·{" "}
-          {t(
-            "自定义 Bot 指令在启动时冻结。每次写入隔离工作树前需要审批。",
-            "Bot instructions are frozen on start. Worktree writes require approval.",
-          )}
-        </p>
-        <button
-          className="btn"
-          disabled={checking}
-          onClick={async () => {
-            check(true);
-            try {
-              const latest = await api.capabilities();
-              update({
-                ...session,
-                runtime: latest.runtime || "",
-                candidates: latest.candidates,
-                roster: latest.roster,
-              });
-              notify("");
-            } catch (e) {
-              notify(message((e as Error).message, t));
-            } finally {
-              check(false);
-            }
-          }}
-        >
-          {t("重新检测环境", "Check runtime")}
-        </button>
-        {session.candidates?.[0]?.reason && (
-          <p className="text-bad">{message(session.candidates[0].reason, t)}</p>
-        )}
-        {checking && <Skeleton kind="line" />}
-        {notice && (
-          <p role="alert" className="text-bad">
-            {notice}
-          </p>
-        )}
-      </div>
+      <FlowRuntime {...{ session, api, t, update }} />
       {bots ? (
         <BotEditor {...{ session, api, update, t }} />
       ) : (

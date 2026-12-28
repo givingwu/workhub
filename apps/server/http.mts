@@ -151,6 +151,7 @@ export function createApp(
     );
   }
   const routes = app
+    .post("/api/flowRuntime", ...endpoint("flowRuntime"))
     .post("/api/session", ...endpoint("session"))
     .post("/api/connect", ...endpoint("connect"))
     .post("/api/disconnect", ...endpoint("disconnect"))

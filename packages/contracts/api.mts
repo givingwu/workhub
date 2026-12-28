@@ -16,6 +16,7 @@ const text = z.string(),
 const strings = array(text),
   dictionary = z.record(text, text);
 const provider = z.enum(["GitHub", "GitLab"]);
+const kind = z.enum(["codex", "claude"]);
 const account = object({
   provider,
   host: required,
@@ -311,6 +312,9 @@ const entry = {
 };
 const editor = { bindings: dictionary, revision: required };
 const profile = {
+  flowRuntime: opt(kind),
+  runtimes: opt(z.record(text, object({ version: text, reason: maybe(text) }))),
+  detected: opt(strings),
   account,
   avatarUrl: maybe(text),
   demo: flag,
@@ -346,6 +350,7 @@ export const contracts = {
     input: body({ provider, host: opt(text) }),
     output: object({ account }),
   },
+  flowRuntime: { input: body({ ...owned, kind }), output: object(profile) },
   disconnect: { input: empty, output: empty },
   projects: {
     input: body({ ...owned, page }),

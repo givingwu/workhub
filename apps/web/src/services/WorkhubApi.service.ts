@@ -43,6 +43,7 @@ function bind<I, O>(
   };
 }
 export const rpc = {
+  flowRuntime: bind(client.flowRuntime.$post, contracts.flowRuntime.output),
   session: bind(client.session.$post, contracts.session.output),
   connect: bind(client.connect.$post, contracts.connect.output),
   disconnect: bind(client.disconnect.$post, contracts.disconnect.output),

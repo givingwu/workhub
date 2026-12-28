@@ -173,6 +173,8 @@ export function workspaceApi(owner: string | undefined) {
       ),
     states: (signal: AbortSignal) =>
       scoped((owner) => rpc.states({ owner }, signal)),
+    flowRuntime: (kind: Payload<"flowRuntime">["kind"]) =>
+      scoped((owner) => command(() => rpc.flowRuntime({ owner, kind }), {})),
     capabilities: () =>
       scoped((owner) => queries.fetchQuery(capabilityOptions(owner))),
     resolve: (data: Scoped<"resolve">) =>

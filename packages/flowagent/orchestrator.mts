@@ -137,7 +137,7 @@ export function dispatchRequest(
     id: "main-agent",
     name: "Main Agent",
     purpose: "Coordinate the frozen Bots. Never perform their work.",
-    runtime: "codex",
+    runtime: workflow.flowRuntime ?? "codex",
     model: "",
     timeout: runtime.timeout,
     version: 1,

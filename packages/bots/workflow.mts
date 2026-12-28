@@ -23,6 +23,7 @@ export const builtins = {
 };
 type Role = keyof typeof builtins;
 type Preview = {
+  flowRuntime?: "codex" | "claude";
   issue: { url: string; repo: string; title?: string; body?: string };
   account: { login: string; host: string; provider: string };
   bots: Record<Role, string>;
@@ -127,11 +128,14 @@ export function draft(p: Preview, root: string | null) {
       agent(b.role, b.instructions, b.role === "fix", b.name, b.version, b),
     );
   const workflow = {
-    id: "autonomous-" + digest([agents, policy]).slice(0, 20),
+    id:
+      "autonomous-" +
+      digest([agents, policy, p.flowRuntime ?? "codex"]).slice(0, 20),
     schemaVersion: 2,
     name: "FlowAgent",
     revision: 1,
     executionMode: "react",
+    flowRuntime: p.flowRuntime ?? "codex",
     maxAssignments: policy.maxAssignments,
     agents,
     steps: [],

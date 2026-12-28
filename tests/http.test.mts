@@ -1,6 +1,9 @@
 import { rpc } from "../apps/web/src/services/WorkhubApi.service.ts";
 import { it, expect, vi } from "vitest";
 import { createApp } from "../apps/server/http.mts";
+type RuntimeInput = Parameters<typeof rpc.flowRuntime>[0];
+// @ts-expect-error The client cannot select arbitrary executables.
+const invalidRuntime: RuntimeInput = { owner: "o", kind: "custom-command" };
 const origin = "http://127.0.0.1:4317";
 const headers = {
   host: "127.0.0.1:4317",
@@ -89,6 +92,7 @@ it("rejects missing, mixed or extra operation fields before touching the runner"
     ["start", { ...ref, id: "run", criteria: ["changed"] }],
     ["list", { ...ref, page: 0 }],
     ["projects", { page: 2 }],
+    ["flowRuntime", invalidRuntime],
     ["events", {}],
     ["disconnect", { owner: "o" }],
   ] as const)

@@ -710,3 +710,33 @@ test("P2 defaults include only enabled, same-capability custom Codex fixes for t
     ids.slice(1),
   );
 });
+
+test("FlowAgent freezes the coordinator runtime independently of Bots and invalidates old previews", async (t) => {
+  const f = await fixture(t);
+  const old = await f.preview();
+  f.service.put("flowRuntime:" + digest(f.account), "claude");
+  f.runner.inspect = async (kind) => {
+    assert.equal(kind, "codex");
+    return { version: "codex-fixture", reason: null };
+  };
+  await assert.rejects(f.start(old), /STALE/);
+  const preview = f.runner.preview;
+  f.runner.preview = async (account, issue, kind) => {
+    assert.equal(kind, "claude");
+    return { ...(await preview(account, issue)), runtime: "claude-fixture" };
+  };
+  const p = await f.preview();
+  assert.equal(p.runtime, "claude-fixture");
+  assert.ok(
+    p.plan.candidates.every((c) => c.runtime.version === "codex-fixture"),
+  );
+  const observed = [];
+  const run = f.service.flow.ai.run;
+  f.service.flow.ai.run = async (input) => {
+    observed.push(input.agent.runtime);
+    return run(input);
+  };
+  await f.start(p);
+  assert.equal((await f.wait()).status, "approval");
+  assert.deepEqual(observed, ["claude"]);
+});

@@ -180,8 +180,9 @@ export class DemoStore {
       ...settings(this, account),
     };
     for (const b of Object.values(r.selected)) check(!problem(b), problem(b));
+    if (r.flowRuntime === "claude") r.runtime = "Claude · demo";
     r.plan = frozenPlan(draft(r, null).workflow, {
-      codex: { version: r.runtime },
+      codex: { version: "Codex · demo" },
       claude: { version: "Claude · demo" },
     });
     this.previews.set(r.id, r);
@@ -193,6 +194,7 @@ export class DemoStore {
       p &&
         p.issue.url === issue.url &&
         p.account.id === account.id &&
+        p.flowRuntime === settings(this, account).flowRuntime &&
         p.editor.revision === settings(this, account).editor.revision &&
         JSON.stringify(p.versions) ===
           JSON.stringify(settings(this, account).versions),

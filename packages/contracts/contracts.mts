@@ -234,6 +234,7 @@ export const Workflow = z
   .object({
     runKind: z.enum(["ad-hoc", "workflow"]).optional(),
     maxAssignments: z.number().int().min(1).max(8).optional(),
+    flowRuntime: z.enum(["codex", "claude"]).optional(),
     executionMode: z.enum(["recorded", "react"]).optional(),
     detourPolicy: DetourPolicy.optional(),
     /** 执行契约格式版本；当前为 v2。 */

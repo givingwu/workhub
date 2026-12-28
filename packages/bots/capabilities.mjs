@@ -1,3 +1,4 @@
+import { digest } from "./workflow.mts";
 import { botRole, scopedTools } from "./bot-tools.mts";
 import { policy } from "@workhub/contracts/tools.mts";
 
@@ -20,6 +21,7 @@ export function settings(store, account) {
       entries: editor.entries,
       bindings: Object.fromEntries(roles.map((role) => [role, selected[role]])),
     }),
+    flowRuntime: store.get("flowRuntime:" + digest(account)) ?? "codex",
     editor,
     selected,
   };

@@ -179,8 +179,8 @@ export default function StartRunDrawer({
                 {demo
                   ? t("仅模拟执行", "Simulation only")
                   : t(
-                      "将在本机创建隔离副本，并通过所选运行环境及 Codex处理议题和相关代码。",
-                      "Creates an isolated checkout. Codex and the selected runtimes will process the issue and relevant code.",
+                      "将在本机创建隔离副本，由 FlowAgent 和各 Bot 选用的 CLI 处理议题和相关代码。",
+                      "Creates an isolated checkout. The CLIs selected for FlowAgent and its Bots will process the issue and relevant code.",
                     )}
               </p>
             </>

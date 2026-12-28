@@ -70,8 +70,8 @@ export class LocalRunner {
     const info = await this.inspect();
     return info.reason ? "" : info.version;
   }
-  async preview(a, i) {
-    const { version: runtime, reason } = await this.inspect();
+  async preview(a, i, kind = "codex") {
+    const { version: runtime, reason } = await this.inspect(kind);
     check(!reason, reason);
     try {
       const remote = origin(a, i);

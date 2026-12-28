@@ -34,7 +34,7 @@ Bots 页的三个角色分别用于分析、修复与独立复核。名称和指
 
 在 Bots 的角色分组中新增 Bot，选择该角色的默认项后保存。初始绑定为内置 Bot。保存使用账号独立的配置修订号，冲突时需重新加载。更改指令、名称、Runtime、启用状态、Skill 或 MCP 会更新相应 Bot 的版本。停用或删除默认项后需明确重新绑定。验证旧预览时比较保存的配置修订号，已启动的 Run 继续读取原快照。
 
-FlowAgent 仍使用本机 Codex 决策。Research、Fix 和 Review 各保留一个默认绑定，Fix 可同时提供多个候选，支持 Codex CLI 和 Claude Code。预览和启动会检测所需 CLI 的安装及登录状态。Skill 提供引用证据和回归分析两组指令。受控 MCP 目录提供只读的 `workhub.node_version`，返回运行 Runner 的 Node 版本。调用由原 Flowtory 网关核对绑定和只读声明。可在每次尝试的「日志与产物」核对加载的 Skill 和实际调用的工具及结果。
+FlowAgent 默认使用本机 Codex 决策，可在设置中为当前账号选择 Claude Code。修改主调度后需要重新预览，在途运行保留启动时的配置。Research、Fix 和 Review 各保留一个默认绑定，Fix 可同时提供多个候选，支持 Codex CLI 和 Claude Code。预览和启动会检测所需 CLI 的安装及登录状态。Skill 提供引用证据和回归分析两组指令。受控 MCP 目录提供只读的 `workhub.node_version`，返回运行 Runner 的 Node 版本。调用由原 Flowtory 网关核对绑定和只读声明。可在每次尝试的「日志与产物」核对加载的 Skill 和实际调用的工具及结果。
 
 ### 多候选分派
 

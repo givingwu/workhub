@@ -237,9 +237,10 @@ export class FlowService {
         !reason,
         reason === "BOT_CONFIG" ? "BOT_" + bot.role.toUpperCase() : reason,
       );
-      if (bot.runtime === "claude" && !runtimes.claude) {
-        runtimes.claude = await this.runner.inspect("claude");
-        check(!runtimes.claude.reason, runtimes.claude.reason);
+      if (bot.runtime !== config.flowRuntime && !runtimes[bot.runtime]) {
+        const info = await this.runner.inspect(bot.runtime);
+        check(!info.reason, info.reason);
+        runtimes[bot.runtime] = info;
       }
     }
     return runtimes;
@@ -271,7 +272,7 @@ export class FlowService {
       return bot;
     });
     const runtimes = await this.dependencies({ ...config, additional });
-    const scope = await this.runner.preview(account, issue);
+    const scope = await this.runner.preview(account, issue, config.flowRuntime);
     check(scope.runtime, "BOT");
     check(scope.branch && scope.base, "GIT");
     const p = {
@@ -284,6 +285,7 @@ export class FlowService {
       publishDraft,
       workflow: "FlowAgent · ReAct",
       runner: this.runner.id,
+      flowRuntime: config.flowRuntime,
       bots: config.bots,
       names: config.names,
       versions: config.versions,
@@ -334,7 +336,7 @@ export class FlowService {
       ...p,
       plan: frozenPlan(input.workflow, {
         ...runtimes,
-        codex: { version: p.runtime },
+        [p.flowRuntime]: { version: p.runtime },
       }),
       expires: preview.expiresAt,
       checks: input.checks,
@@ -375,6 +377,7 @@ export class FlowService {
     const current = settings(this, p.account);
     return (
       digest(configuration(this.root, p.issue) ?? null) === p.policyDigest &&
+      current.flowRuntime === p.flowRuntime &&
       current.editor.revision === p.catalogRevision &&
       same(current.bots, p.bots) &&
       same(current.names, p.names) &&
@@ -390,7 +393,7 @@ export class FlowService {
     const current = sameIssue.find(active);
     if (current) return current;
     check(same(await this.dependencies(p), p.runtimes), "STALE");
-    const scope = await this.runner.preview(p.account, p.issue);
+    const scope = await this.runner.preview(p.account, p.issue, p.flowRuntime);
     check(
       scope.base === (p.targetBase ?? p.base) &&
         scope.branch === p.branch &&

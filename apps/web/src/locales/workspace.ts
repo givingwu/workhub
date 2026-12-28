@@ -75,12 +75,12 @@ export const message = (code: string, t: T) =>
       "Use an HTTPS repository or issue URL on this host without credentials or parameters",
     ),
     CODEX_MISSING: t(
-      "分析、修复、复核不可用。本机找不到 Codex CLI，请检查安装和 Runner 路径",
-      "Research, Fix and Review require Codex CLI. Check installation and runner PATH.",
+      "本机找不到 Codex CLI，请检查安装和 Runner 路径",
+      "Codex CLI is unavailable. Check installation and runner PATH.",
     ),
     CODEX_LOGIN: t(
-      "分析、修复、复核不可用。Codex 未登录，请在 Runner 上运行 codex login 后重试",
-      "Research, Fix and Review require sign-in. Run codex login and retry.",
+      "Codex 未登录，请在 Runner 上运行 codex login 后重试",
+      "Codex requires sign-in. Run codex login and retry.",
     ),
     BOT_CONFIG: t(
       "检查 Bots 的名称与角色指令，指令不能为空",
@@ -100,8 +100,8 @@ export const message = (code: string, t: T) =>
       "Preflight failed. Check runner checks.json and Bot permissions.",
     ),
     BOT: t(
-      "分析、修复和复核需要 Codex CLI，请安装后重试",
-      "Install Codex CLI for research, fix and review",
+      "请在设置中检查 FlowAgent 和各 Bot 的运行环境",
+      "Check the FlowAgent and Bot runtimes in Settings",
     ),
     GIT: t(
       "无法为分析、修复和复核准备工作树。请检查 Git HTTPS 仓库读取权限和默认分支，再重新预览。",
@@ -116,8 +116,8 @@ export const message = (code: string, t: T) =>
       "Snapshot changed or expired. Preview again",
     ),
     RUNTIME: t(
-      "请检查 Codex 登录状态和模型可用性",
-      "Check Codex sign-in and model availability",
+      "请检查所选 CLI 的登录状态和模型可用性",
+      "Check CLI sign-in and model availability",
     ),
     RESTART: t(
       "服务重启，操作结果待核实",
@@ -130,8 +130,8 @@ export const message = (code: string, t: T) =>
     BLOCKED: t("没有合规的下一步", "No allowed next step"),
     CRITERIA: t("请填写 1 至 30 条验收条件", "Provide 1–30 criteria"),
     RUNNER: t(
-      "请检查本机 Codex 与运行记录",
-      "Check local Codex and run history",
+      "请检查本机 CLI 与运行记录",
+      "Check the local CLI and run history",
     ),
   })[code] ||
   t("操作失败，请检查本地服务后重试", "Check local service and retry");
