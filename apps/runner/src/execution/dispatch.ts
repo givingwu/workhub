@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
 import { type RunState } from "@workhub/contracts";
-import { observe } from "@workhub/flowagent";
+import { observe } from "@workhub/agent";
 
 import type { DispatchPorts } from "./ports.ts";
 export async function decideNextStep(

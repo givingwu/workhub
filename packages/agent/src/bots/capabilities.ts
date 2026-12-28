@@ -2,7 +2,7 @@ import type { BotEntry, Role, CatalogStore } from "./roster.ts";
 import type { AgentDef, WorkflowDef } from "@workhub/contracts";
 import { historicalPlan } from "./historical-plan.ts";
 import { bindings } from "./discovery.ts";
-import { digest } from "./workflow.mts";
+import { digest } from "../workflow/workflow.mts";
 import { botRole, scopedTools } from "./bot-tools.mts";
 import { policy } from "@workhub/contracts/tools";
 import { check } from "@workhub/contracts/errors";

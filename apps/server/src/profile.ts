@@ -1,5 +1,5 @@
-import { catalog, describe, saveSettings, settings } from "@workhub/bots";
-import { digest } from "@workhub/bots/workflow";
+import { catalog, describe, saveSettings, settings } from "@workhub/agent/bots";
+import { digest } from "@workhub/agent/workflow";
 import type { Input } from "@workhub/contracts/api";
 import { check } from "@workhub/providers";
 import type { FlowService } from "@workhub/runner/flow";

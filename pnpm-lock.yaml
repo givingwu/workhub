@@ -233,18 +233,15 @@ importers:
       '@commitlint/load':
         specifier: 21.3.0
         version: 21.3.0(typescript@7.1.2)
-      '@workhub/bots':
+      '@workhub/agent':
         specifier: workspace:*
-        version: link:../../packages/bots
+        version: link:../../packages/agent
       '@workhub/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@workhub/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@workhub/flowagent':
-        specifier: workspace:*
-        version: link:../../packages/flowagent
       '@workhub/providers':
         specifier: workspace:*
         version: link:../../packages/providers
@@ -254,9 +251,6 @@ importers:
       '@workhub/tools':
         specifier: workspace:*
         version: link:../../packages/tools
-      '@workhub/verification':
-        specifier: workspace:*
-        version: link:../../packages/verification
       path-to-regexp:
         specifier: 3.3.0
         version: 3.3.0
@@ -278,9 +272,9 @@ importers:
       '@hono/node-server':
         specifier: ^2.2.0
         version: 2.2.0(hono@5.0.6)
-      '@workhub/bots':
+      '@workhub/agent':
         specifier: workspace:*
-        version: link:../../packages/bots
+        version: link:../../packages/agent
       '@workhub/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -358,11 +352,14 @@ importers:
         specifier: ^8.4.6
         version: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)(yaml@2.9.1)
 
-  packages/bots:
+  packages/agent:
     dependencies:
       '@workhub/contracts':
         specifier: workspace:*
         version: link:../contracts
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.2
       smol-toml:
         specifier: ^1.9.1
         version: 1.9.1
@@ -390,21 +387,6 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@12.11.1)
-
-  packages/flowagent:
-    dependencies:
-      '@workhub/bots':
-        specifier: workspace:*
-        version: link:../bots
-      '@workhub/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      '@workhub/verification':
-        specifier: workspace:*
-        version: link:../verification
-      zod:
-        specifier: ^4.6.7
-        version: 4.6.7
 
   packages/providers:
     dependencies:
@@ -453,15 +435,6 @@ importers:
       tailwind-merge:
         specifier: ^3.7.3
         version: 3.7.3
-
-  packages/verification:
-    dependencies:
-      '@workhub/contracts':
-        specifier: workspace:*
-        version: link:../contracts
-      fast-xml-parser:
-        specifier: ^5.12.1
-        version: 5.12.2
 
 packages:
 

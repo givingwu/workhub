@@ -8,7 +8,7 @@ import { Repository } from "@workhub/providers/git";
 import { AiAdapter } from "@workhub/runtimes";
 import { McpConnections } from "@workhub/tools/mcp";
 import { ProcessManager } from "@workhub/tools/process";
-import { assess, outcome } from "@workhub/verification";
+import { assess, outcome } from "@workhub/agent/verification";
 
 import { executeRun } from "./execution/execute.ts";
 import { createRunJournal } from "./execution/journal.ts";

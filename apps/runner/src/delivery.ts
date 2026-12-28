@@ -1,4 +1,4 @@
-import { digest } from "@workhub/bots/workflow";
+import { digest } from "@workhub/agent/workflow";
 import type { DraftAdapter, RemoteDraft } from "@workhub/providers/drafts";
 import { draftAdapter } from "@workhub/providers/drafts";
 import type { Platform } from "@workhub/providers";

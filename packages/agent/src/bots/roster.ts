@@ -2,7 +2,7 @@ import { bindings as groupTools, validExtensions } from "./discovery.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { check } from "@workhub/contracts/errors";
-import { builtins, defaults, digest } from "./workflow.mts";
+import { builtins, defaults, digest } from "../workflow/workflow.mts";
 
 export interface CatalogStore {
   get(key: string): unknown;

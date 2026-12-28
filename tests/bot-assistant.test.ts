@@ -19,9 +19,12 @@ import {
   validExtensions,
   resolveSkills,
   bindings,
-} from "../packages/bots/src/discovery.ts";
-import { assist } from "../packages/bots/src/assistant.ts";
-import { settings, saveSettings } from "../packages/bots/src/capabilities.ts";
+} from "../packages/agent/src/bots/discovery.ts";
+import { assist } from "../packages/agent/src/bots/assistant.ts";
+import {
+  settings,
+  saveSettings,
+} from "../packages/agent/src/bots/capabilities.ts";
 
 function fixture(t: import("node:test").TestContext) {
   const root = mkdtempSync(join(tmpdir(), "workhub-bots-"));

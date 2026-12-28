@@ -1,7 +1,7 @@
 import type { Input, Output } from "@workhub/contracts/api";
-import type { draft } from "@workhub/bots/workflow";
-import type { settings, RuntimeInfo, frozenPlan } from "@workhub/bots";
-import type { BotEntry } from "@workhub/bots/roster";
+import type { draft } from "@workhub/agent/workflow";
+import type { settings, RuntimeInfo, frozenPlan } from "@workhub/agent/bots";
+import type { BotEntry } from "@workhub/agent/bots";
 import type { planFor } from "./acceptance.ts";
 
 export type Account = {

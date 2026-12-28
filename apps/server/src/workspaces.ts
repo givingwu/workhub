@@ -1,7 +1,7 @@
 import type { Account } from "@workhub/runner/types";
 import { basename, delimiter, join } from "node:path";
 import { access, constants, stat } from "node:fs/promises";
-import { digest } from "@workhub/bots/workflow";
+import { digest } from "@workhub/agent/workflow";
 import { check } from "@workhub/contracts/errors";
 import { chooseFolder, scanFolder } from "./folders.ts";
 

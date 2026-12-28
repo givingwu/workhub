@@ -28,7 +28,7 @@ Use TypeScript for source, scripts, configuration and tests. Node 24 runs the se
 
 - **Web** — [Frontend guide](apps/web/README.md). Generated routes stay out of Git.
 - **API** — Define inputs and public responses in [contracts](packages/contracts/src/api.mts), register the Hono route in [http.mts](apps/server/src/http.mts), then bind the inferred client and response schema in [WorkhubApi.service.ts](apps/web/src/services/WorkhubApi.service.ts). Add a protocol test and a type test for invalid calls.
-- **Execution** — [FlowAgent](packages/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
+- **Execution** — [FlowAgent](packages/agent/src/flowagent) chooses the next action. [Runner](apps/runner) manages the checkout and execution. Include a regression test for stale approvals or interrupted work when changing write behavior.
 
 Keep changes focused. Explain what a user can now do, which checks you ran and any limits. Use a disposable repository for live experiments. See the [security policy](SECURITY.md) for private reports.
 

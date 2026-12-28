@@ -4,7 +4,7 @@ import {
   settings,
   saveSettings,
   catalog,
-} from "../packages/bots/src/capabilities.ts";
+} from "../packages/agent/src/bots/capabilities.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, mkdir, writeFile, readFile } from "node:fs/promises";
@@ -16,7 +16,7 @@ import { parseLink, exec } from "../packages/providers/src/platform.ts";
 import { digest as sourceDigest } from "../packages/contracts/src/digest.mts";
 import { Demo } from "../apps/server/src/demo.ts";
 import { runnerClient, localTransport } from "../apps/runner/src/transport.ts";
-import { digest } from "../packages/bots/src/workflow.mts";
+import { digest } from "../packages/agent/src/workflow/workflow.mts";
 
 const a = { provider: "GitLab", host: "gitlab.com" };
 test("nested groups, repo and list scope, reject cross-host URLs and PRs", () => {
@@ -494,7 +494,7 @@ test("two Fix bots with the same display name and distinct versions round-trip t
   assert.deepEqual(f.service.get(key).entries, entries);
   assert.equal(settings(f.service, f.account).bots.fix, "API");
   const { projectCatalog } =
-    await import("../packages/bots/src/capabilities.ts");
+    await import("../packages/agent/src/bots/capabilities.ts");
   assert.equal(
     projectCatalog({
       entries,

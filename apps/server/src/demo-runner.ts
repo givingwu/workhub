@@ -1,4 +1,4 @@
-import { digest } from "@workhub/bots/workflow";
+import { digest } from "@workhub/agent/workflow";
 import { check, Platform } from "@workhub/providers";
 import type { Account } from "@workhub/runner/types";
 import { LocalRunner } from "@workhub/runner";

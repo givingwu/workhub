@@ -1,6 +1,6 @@
-import { assist } from "@workhub/bots/assistant";
-import { discover } from "@workhub/bots/discovery";
-import { digest } from "@workhub/bots/workflow";
+import { assist } from "@workhub/agent/bots";
+import { discover } from "@workhub/agent/bots";
+import { digest } from "@workhub/agent/workflow";
 import type { Action, Input } from "@workhub/contracts/api";
 import { instances, normalizeHost } from "@workhub/providers/gitlab";
 import { check, parseLink } from "@workhub/providers";

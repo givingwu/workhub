@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { draft, defaults } from "@workhub/bots/workflow";
+import { draft, defaults } from "../workflow/workflow.mts";
 import { StartInput, type RunState } from "@workhub/contracts";
 import {
   observe,

@@ -1,6 +1,6 @@
 import { Workflow } from "@workhub/contracts";
 import { digest } from "@workhub/contracts/digest";
-import { validateRoster } from "./bot-tools.mts";
+import { validateRoster } from "../bots/bot-tools.mts";
 export function compileWorkflow(input: unknown) {
   const workflow = Workflow.parse(input);
   if (workflow.executionMode !== "react" || workflow.steps.length)

@@ -1,7 +1,7 @@
 import type { RunExecutor } from "./engine.mts";
 import { safe } from "./history.ts";
 import { check } from "@workhub/contracts/errors";
-import { digest, configuration } from "@workhub/bots/workflow";
+import { digest, configuration } from "@workhub/agent/workflow";
 
 export type RunView = Awaited<ReturnType<RunExecutor["view"]>>;
 export interface ReportInput {

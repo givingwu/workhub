@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { type RunState } from "@workhub/contracts";
-import { assess, outcome } from "@workhub/verification";
+import { assess, outcome } from "@workhub/agent/verification";
 
 import { runAiStep } from "./ai-step.ts";
 import { ensureApproval } from "./approval.ts";

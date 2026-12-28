@@ -1,5 +1,5 @@
-import { bindings, resolveSkills } from "./discovery.ts";
-import { BrowserPlan, browserChecks } from "./browser-plan.mts";
+import { bindings, resolveSkills } from "../bots/discovery.ts";
+import { BrowserPlan, browserChecks } from "../bots/browser-plan.mts";
 import { z } from "zod";
 import { PlannedCheck } from "@workhub/contracts";
 import { autonomousAssignments, policy } from "@workhub/contracts/tools";

@@ -1,4 +1,4 @@
-import { historicalPlan } from "@workhub/bots";
+import { historicalPlan } from "@workhub/agent/bots";
 import { terminals } from "@workhub/contracts";
 import type { Storage } from "@workhub/database/store";
 import type { InstanceRepository } from "@workhub/providers/gitlab-repository";

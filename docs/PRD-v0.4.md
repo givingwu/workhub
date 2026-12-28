@@ -303,9 +303,9 @@ Needs attention 与待处理列使用同一规则，按 Issue 去重。优先展
 | `apps/server`                                                   | Node.js 24、TypeScript 与 Hono 5。负责身份、Issue、Run 归属和同源接口。SSE 通知运行变化，客户端重新鉴权读取详情，断流时轮询兜底                                                               |
 | `packages/providers`、`packages/database`                       | gh / glab 读取 GitHub 与 GitLab。SQLite 和 Drizzle 管理本地索引，执行记录沿用兼容的 SQLite 事务和文件存储                                                                                     |
 | `apps/runner`                                                   | 通过版本化接口接收任务，核对授权、管理进程和恢复状态。凭据留在本机                                                                                                                            |
-| `packages/flowagent`、`packages/bots`                           | 自研 ReAct 决策与 Bot 能力约束。核心输入为目标、冻结能力和观察结果，输出为受约束的动作建议，无 React、平台、数据库或 CLI 依赖                                                                 |
+| `packages/agent/src/flowagent`、`packages/agent/src/bots`       | 自研 ReAct 决策与 Bot 能力约束。核心输入为目标、冻结能力和观察结果，输出为受约束的动作建议，无 React、平台、数据库或 CLI 依赖                                                                 |
 | `packages/runtimes`、`packages/tools`、`packages/providers/git` | 分离 AI CLI 适配、MCP 网关、文件和命令权限、隔离工作树。首版 UI 使用 Codex，后续可为同一 Bot 切换 Runtime                                                                                     |
-| `packages/contracts`、`packages/verification`                   | 校验 API、配置和模型输出。按验收条件、执行尝试、代码快照和产物完整性判定证据                                                                                                                  |
+| `packages/contracts`、`packages/agent/src/verification`         | 校验 API、配置和模型输出。按验收条件、执行尝试、代码快照和产物完整性判定证据                                                                                                                  |
 | 测试                                                            | Vitest 验证决策和契约，Node 集成测试覆盖真实本地 Git、SQLite 和 MCP，Playwright 验证浏览器交互                                                                                                |
 
 P0 普通运行最多分派八项任务。一次授权的草稿运行最多十三项，先跑基准，每次修改后强制复测，并预留独立复核次数。复核发现问题时在同一 Run 内修复，验收通过并回读远端草稿后，归档含提交和草稿链接的报告，每次 AI 调用和单项检查各限五分钟。没有匹配检查时仅记录快照供人工观察，不生成通过证据。预览明示允许的检查与授权范围。Issue、仓库文件和模型输出不能新增可执行命令。
@@ -362,7 +362,7 @@ P0 普通运行最多分派八项任务。一次授权的草稿运行最多十�
 - **来源选择**　Flowtory 的 `ed688f7` 通过 Mastra 从预设步骤中选择，`0cddb3c` 可直接向 Bot 分派具体任务。采用后者的调度、无进展识别与验证约束（`092bac8`、`2435b67`、`593b209`），抽取能力模块并保留 MIT 许可。MVP 不依赖 Mastra，不引入原 RunEngine 整体、Workspace、Intent Compiler 或轨迹模板编辑。
 - 云端 Server 与远程 Runner 仅预留边界。开放网络调用前须解决双方认证、任务归属、持久化去重、租约、取消回执和本机复核权限。首版不提供公网 Runner。
 
-**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/bots/src/workflow.mts) · [FlowAgent Core](../packages/flowagent/src/orchestrator.mts) · [Issue 与运行关联](../apps/runner/src/flow.ts) · [传输接口](../apps/runner/src/transport.ts) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
+**实现参考**　[Runner 边界](runner.md) · [候选与运行快照](../packages/agent/src/workflow/workflow.mts) · [FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) · [Issue 与运行关联](../apps/runner/src/flow.ts) · [传输接口](../apps/runner/src/transport.ts) · [Flowtory 引擎来源](../vendor/flowtory/ORIGIN.md)
 
 <a id="acceptance"></a>
 

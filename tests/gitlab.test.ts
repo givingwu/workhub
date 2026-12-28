@@ -4,7 +4,11 @@ import { normalizeHost, glabEnv } from "../packages/providers/src/gitlab.ts";
 import { parseLink, Platform } from "../packages/providers/src/platform.ts";
 import { verifyGitTarget } from "../apps/runner/src/runner.ts";
 import { runnerClient, localTransport } from "../apps/runner/src/transport.ts";
-import { digest, draft, defaults } from "../packages/bots/src/workflow.mts";
+import {
+  digest,
+  draft,
+  defaults,
+} from "../packages/agent/src/workflow/workflow.mts";
 import { LocalRunner } from "../apps/runner/src/runner.ts";
 import { tmpdir } from "node:os";
 import { gitlabOptions } from "../packages/providers/src/git/gitlab-repository.ts";

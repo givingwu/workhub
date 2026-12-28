@@ -1,6 +1,6 @@
-import { frozenPlan, settings } from "@workhub/bots";
-import { problem } from "@workhub/bots/roster";
-import { draft } from "@workhub/bots/workflow";
+import { frozenPlan, settings } from "@workhub/agent/bots";
+import { problem } from "@workhub/agent/bots";
+import { draft } from "@workhub/agent/workflow";
 import { policy } from "@workhub/contracts/tools";
 import { check } from "@workhub/providers";
 import type { Account, Issue, PreviewOptions } from "@workhub/runner/types";

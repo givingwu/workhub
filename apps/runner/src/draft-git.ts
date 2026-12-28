@@ -1,4 +1,4 @@
-import { digest } from "@workhub/bots/workflow";
+import { digest } from "@workhub/agent/workflow";
 import { instanceGitOptions } from "@workhub/providers/gitlab-repository";
 import { glabEnv } from "@workhub/providers/gitlab";
 import { check, exec } from "@workhub/providers";

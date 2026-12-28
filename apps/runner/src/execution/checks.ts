@@ -5,7 +5,7 @@ import { plannedChecks } from "@workhub/contracts/acceptance";
 
 import { type Attempt, type RunState, type StepDef } from "@workhub/contracts";
 import { digest } from "@workhub/contracts/digest";
-import { readTestReport } from "@workhub/verification/test-reports";
+import { readTestReport } from "@workhub/agent/verification";
 
 import type { CheckPorts } from "./ports.ts";
 export async function runChecks(

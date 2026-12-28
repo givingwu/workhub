@@ -1,7 +1,12 @@
-import type { RuntimeInfo } from "@workhub/bots";
-import { roles, settings } from "@workhub/bots";
-import { problem } from "@workhub/bots/roster";
-import { builtins, configuration, digest, draft } from "@workhub/bots/workflow";
+import type { RuntimeInfo } from "@workhub/agent/bots";
+import { roles, settings } from "@workhub/agent/bots";
+import { problem } from "@workhub/agent/bots";
+import {
+  builtins,
+  configuration,
+  digest,
+  draft,
+} from "@workhub/agent/workflow";
 import { openIndex } from "@workhub/database";
 import { Storage } from "@workhub/database/store";
 import { InstanceRepository } from "@workhub/providers/gitlab-repository";

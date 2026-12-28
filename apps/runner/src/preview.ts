@@ -1,5 +1,5 @@
-import { frozenPlan, settings } from "@workhub/bots";
-import { configuration, digest, draft } from "@workhub/bots/workflow";
+import { frozenPlan, settings } from "@workhub/agent/bots";
+import { configuration, digest, draft } from "@workhub/agent/workflow";
 import { policy } from "@workhub/contracts/tools";
 import { check } from "@workhub/providers";
 import { randomUUID } from "node:crypto";

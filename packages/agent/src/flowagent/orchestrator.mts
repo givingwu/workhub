@@ -1,4 +1,4 @@
-import { botRole, scopedTools } from "@workhub/bots/bot-tools";
+import { botRole, scopedTools } from "../bots/bot-tools.mts";
 import type {
   Assessment,
   ExecutionAgent,
@@ -6,7 +6,7 @@ import type {
   RunState,
   StepDef,
 } from "@workhub/contracts";
-import { assess, outcome } from "@workhub/verification";
+import { assess, outcome } from "../verification/verification.mts";
 import { z } from "zod";
 
 import {

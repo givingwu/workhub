@@ -1,11 +1,11 @@
-import { approvedServers } from "@workhub/bots/discovery";
+import { approvedServers } from "@workhub/agent/bots";
 import { type ToolCommands } from "@workhub/tools/node-commands";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import { plannedChecks } from "@workhub/contracts/acceptance";
 
-import { compileWorkflow } from "@workhub/bots/compiler";
+import { compileWorkflow } from "@workhub/agent/workflow";
 import {
   type AgentDef,
   type InputDef,

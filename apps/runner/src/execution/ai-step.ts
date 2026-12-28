@@ -2,10 +2,10 @@ import { join } from "node:path";
 
 import { coverageAdvisory } from "@workhub/contracts/acceptance";
 
-import { scopedTools, usesReactTools } from "@workhub/bots/bot-tools";
+import { scopedTools, usesReactTools } from "@workhub/agent/bots";
 import { type Attempt, type RunState, type StepDef } from "@workhub/contracts";
 import { ReviewSchema, reviewSchemaFor } from "@workhub/contracts/verification";
-import { currentChecks } from "@workhub/flowagent";
+import { currentChecks } from "@workhub/agent";
 import { type AiResult, AiRuntimeFailure } from "@workhub/runtimes";
 
 import { resolveAgent } from "./agent-policy.ts";

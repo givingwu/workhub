@@ -65,7 +65,10 @@ export function browserChecks(
       command: [
         process.execPath,
         fileURLToPath(
-          new URL("../../../apps/runner/src/browser-check.ts", import.meta.url),
+          new URL(
+            "../../../../apps/runner/src/browser-check.ts",
+            import.meta.url,
+          ),
         ),
         JSON.stringify({ root: browser.root, launch, actions }),
       ],

@@ -1,4 +1,4 @@
-import type { BrowserAction } from "@workhub/bots/browser-plan";
+import type { BrowserAction } from "@workhub/agent/bots";
 import { chromium } from "@playwright/test";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";

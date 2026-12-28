@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { configuration } from "../packages/bots/src/workflow.mts";
+import { configuration } from "../packages/agent/src/workflow/workflow.mts";
 import { evidenceMetrics } from "../apps/runner/src/metrics.ts";
 
 test("a trusted Vue project derives checks from issue tasks without inheriting write permissions", async (t) => {
