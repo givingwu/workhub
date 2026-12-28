@@ -111,7 +111,38 @@ export class Platform {
         "&per_page=20&page=" +
         page,
     );
-    return rows.map((r) => r.full_name || r.path_with_namespace);
+    const projects = rows.map((r) => ({
+      name: r.full_name || r.path_with_namespace,
+      icon: r.avatar_url ?? r.icon_url,
+    }));
+    // GitHub exposes custom repository previews only through GraphQL.
+    if (
+      this.gh &&
+      rows.length &&
+      rows.every((r) => /^[a-zA-Z0-9_=-]+$/.test(r.node_id ?? ""))
+    ) {
+      const query = `query { nodes(ids: ${JSON.stringify(rows.map((r) => r.node_id))}) { ... on Repository { nameWithOwner usesCustomOpenGraphImage openGraphImageUrl } } }`;
+      const result = await exec(
+        "gh",
+        ["api", "--hostname", this.host, "graphql", "-f", "query=" + query],
+        { env: glabEnv(), timeout: 4000 },
+      )
+        .then(JSON.parse)
+        .catch(() => null);
+      for (const item of result?.data?.nodes ?? []) {
+        const repo = projects.find((p) => p.name === item?.nameWithOwner);
+        if (repo && item.usesCustomOpenGraphImage)
+          repo.icon = item.openGraphImageUrl;
+      }
+    }
+    return projects.map(({ name, icon }) => {
+      if (icon && URL.canParse(icon, "https://" + this.host)) {
+        const url = new URL(icon, "https://" + this.host);
+        if (url.protocol === "https:" && !url.username && !url.password)
+          return { name, icon: url.href };
+      }
+      return name;
+    });
   }
   path(repo) {
     project(repo, this.provider);

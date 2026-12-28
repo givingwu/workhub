@@ -347,7 +347,20 @@ export const contracts = {
     output: object({ account }),
   },
   disconnect: { input: empty, output: empty },
-  projects: { input: body({ ...owned, page }), output: strings },
+  projects: {
+    input: body({ ...owned, page }),
+    output: array(
+      z.union([
+        required,
+        object({
+          name: required,
+          icon: opt(text),
+          branch: opt(text),
+          skipped: opt(integer),
+        }),
+      ]),
+    ),
+  },
   list: {
     input: body({ ...owned, repo: required, page, mine: flag }),
     output: object({ issues: array(issue), more: flag }),

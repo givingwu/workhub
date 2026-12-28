@@ -51,7 +51,6 @@ import {
   Inbox,
   Bot,
   Settings,
-  BookMarked,
   ChevronDown,
   X,
   ChevronsUpDown,
@@ -65,6 +64,8 @@ import {
   key,
 } from "@/models/Workspace.model";
 import ProviderLogo from "../ProviderLogo";
+import ProjectIcon from "../ProjectIcon";
+type Project = Exclude<Result<"projects">[number], string>;
 import GitLabConnect from "../GitLabConnect";
 
 function Brand() {
@@ -211,10 +212,25 @@ function Shell({
     getNextPageParam: (page, _pages, pageNumber) =>
       page.length === 20 ? pageNumber + 1 : undefined,
   });
-  const projects = useMemo(
-    () => Array.from(new Set(projectQuery.data?.pages.flat() ?? [])),
-    [projectQuery.data],
-  );
+  const projectMap = useMemo(() => {
+    const map = new Map<string, Project>();
+    for (const item of projectQuery.data?.pages.flat() ?? []) {
+      const project = typeof item === "string" ? { name: item } : item;
+      map.set(project.name, project);
+    }
+    return map;
+  }, [projectQuery.data]);
+  const projects = useMemo(() => Array.from(projectMap.keys()), [projectMap]);
+  const duplicateNames = useMemo(() => {
+    const seen = new Set<string>(),
+      duplicates = new Set<string>();
+    for (const path of projects) {
+      const name = short(path) ?? path;
+      if (seen.has(name)) duplicates.add(name);
+      seen.add(name);
+    }
+    return duplicates;
+  }, [projects]);
   const loading = projectQuery.isFetching;
   const more = projectQuery.hasNextPage;
   const projectError = projectQuery.error?.message;
@@ -564,12 +580,9 @@ function Shell({
                         onBlur={() => clearTimeout(warmTimer.current)}
                         onClick={() => home("board", p)}
                       >
-                        <BookMarked className="text-muted" />
+                        <ProjectIcon src={projectMap.get(p)?.icon} />
                         <span className="truncate">
-                          {projects.filter((x) => short(x) === short(p))
-                            .length > 1
-                            ? p
-                            : short(p)}
+                          {duplicateNames.has(short(p) ?? p) ? p : short(p)}
                         </span>
                       </button>
                     ))}
