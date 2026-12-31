@@ -185,8 +185,13 @@ export const contracts = {
       history: array(run),
     }),
   },
+  startStatus: {
+    input: body({ ...target, requestId: z.uuid() }),
+    output: object({ planning: flag, run: opt(run) }),
+  },
   autostart: {
     input: body({
+      requestId: z.uuid(),
       ...target,
       notes: text,
       lang: z.enum(["zh", "en"]),

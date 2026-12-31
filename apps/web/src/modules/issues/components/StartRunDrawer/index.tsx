@@ -23,6 +23,7 @@ export default function StartRunDrawer(props: StartRunProps) {
     preview,
     setPreview,
     busy,
+    recovery,
     error,
     unknown,
     invalid,
@@ -205,6 +206,7 @@ export default function StartRunDrawer(props: StartRunProps) {
                     "补充目标、约束或注意事项…",
                     "Goals or constraints…",
                   )}
+                  disabled={recovery.recovering || busy}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -212,6 +214,24 @@ export default function StartRunDrawer(props: StartRunProps) {
             </>
           )}
         </div>
+        {recovery.recovering && (
+          <p role="status" className="px-6 py-2 text-sm">
+            {recovery.offline
+              ? t(
+                  "暂时无法核对运行。恢复连接后会自动重试查询，不会重新启动。",
+                  "Cannot check the run yet. Workhub will retry the lookup when connected without resubmitting.",
+                )
+              : recovery.missing
+                ? t(
+                    "未找到这次运行。可返回确认后重新启动。",
+                    "No run found. Go back to authorize a new run.",
+                  )
+                : t(
+                    "正在核对上次启动结果，不会重复提交。",
+                    "Checking the previous request without starting another run.",
+                  )}
+          </p>
+        )}
         {error && (
           <p role="alert" className="text-bad px-6 py-2">
             {message(error, t)}
@@ -229,7 +249,13 @@ export default function StartRunDrawer(props: StartRunProps) {
             {preview && !unknown ? t("返回", "Back") : t("取消", "Cancel")}
           </Button>
           <Button disabled={busy || (!preview && invalid)} type="submit">
-            {busy ? (
+            {recovery.recovering ? (
+              recovery.missing ? (
+                t("返回", "Back")
+              ) : (
+                t("核对启动结果", "Check result")
+              )
+            ) : busy ? (
               automatic ? (
                 t("正在分析仓库并验证方案…", "Planning and testing…")
               ) : (

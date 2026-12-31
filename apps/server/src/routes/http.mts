@@ -217,6 +217,7 @@ export function createApp(
     .post("/api/metrics", ...endpoint("metrics"))
     .post("/api/states", ...endpoint("states"))
     .post("/api/issue", ...endpoint("issue"))
+    .post("/api/startStatus", ...endpoint("startStatus"))
     .post("/api/autostart", ...endpoint("autostart"))
     .post("/api/preview", ...endpoint("preview"))
     .post("/api/visualReport", ...endpoint("visualReport"))

@@ -1,3 +1,4 @@
+import { automaticStarts } from "./automatic-start.ts";
 import type { MonitorRequest } from "@workhub/contracts/browser";
 import { discover, pstackCatalog } from "@workhub/agent/bots";
 import { digest } from "@workhub/agent/workflow";
@@ -26,6 +27,7 @@ export function createDispatch(
   const demo = !live;
   const runner = runnerClient(adapter.id, localTransport(adapter, engine));
   const flow = runner.flow;
+  const starts = automaticStarts(engine);
   const planning = new Set<string>();
   const verifying = new Map<
     string,
@@ -289,31 +291,42 @@ export function createDispatch(
               history.map((r) => ("flowId" in r ? flow.detail(r) : r)),
             ),
       };
+    if (action === "startStatus") {
+      const { receipt, planning } = starts.lookup(b);
+      return { planning, run: history.find((r) => r.id === receipt?.runId) };
+    }
     if (action === "autostart") {
       check(
         !demo && b.authorizeDraft === true && b.notes.length <= 5000,
         "ACCESS",
       );
-      check(
-        !planning.has(issue.url) &&
-          !history.some((r) => active(r) || live?.deliveries.has(r.id)),
-        "ACTIVE",
+      return starts.start(
+        b,
+        (id) => history.find((r) => r.id === id),
+        async (bind) => {
+          check(
+            !planning.has(issue.url) &&
+              !history.some((r) => active(r) || live?.deliveries.has(r.id)),
+            "ACTIVE",
+          );
+          planning.add(issue.url);
+          try {
+            const preview = await flow.preview(account, issue, {
+              criteria: [issue.title],
+              notes: b.notes,
+              lang: b.lang,
+              publishDraft: true,
+              autoFix: true,
+              autoPlan: true,
+            });
+            check(equal(account, engine.get("account")), "AUTH");
+            bind(preview.id);
+            return await flow.start(account, preview.id, issue);
+          } finally {
+            planning.delete(issue.url);
+          }
+        },
       );
-      planning.add(issue.url);
-      try {
-        const preview = await flow.preview(account, issue, {
-          criteria: [issue.title],
-          notes: b.notes,
-          lang: b.lang,
-          publishDraft: true,
-          autoFix: true,
-          autoPlan: true,
-        });
-        check(equal(account, engine.get("account")), "AUTH");
-        return await flow.start(account, preview.id, issue);
-      } finally {
-        planning.delete(issue.url);
-      }
     }
     if (action === "preview") {
       check(

@@ -155,6 +155,7 @@ type Scoped<
     | "projects"
     | "list"
     | "issue"
+    | "startStatus"
     | "autostart"
     | "preview"
     | "start"
@@ -221,6 +222,8 @@ export function workspaceApi(owner: string | undefined) {
       scoped((owner) =>
         command((input) => rpc.bots({ ...input, owner }), data),
       ),
+    startStatus: (data: Scoped<"startStatus">, signal: AbortSignal) =>
+      scoped((owner) => rpc.startStatus({ ...data, owner }, signal)),
     autostart: (data: Scoped<"autostart">) =>
       scoped((owner) =>
         command((input) => rpc.autostart({ ...input, owner }), data),

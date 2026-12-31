@@ -16,6 +16,7 @@ import IssueBody from "../../components/IssueBody";
 import IssueStatus from "../../components/IssueStatus";
 import RunChanges from "../../components/RunChanges";
 import RunReport from "../../components/RunReport";
+import { startKey } from "../../components/StartRunDrawer/recovery.hook";
 import StartRunDrawer from "../../components/StartRunDrawer";
 import { isDelivering } from "../../utils/delivery.util";
 
@@ -340,20 +341,24 @@ export default function Detail({
           ) : (
             <RunDetails {...{ selectedRun, t, go, busy, acting, act, demo }} />
           )}
-          {q.has("start") && !active(latest) && !issue.closed && (
-            <StartRunDrawer
-              openedAt={openedAt}
-              key={owner + issue.url}
-              owner={owner}
-              additionalBotIds={data.additionalBotIds}
-              localOnly={legacyRetry || data.localBrowser}
-              legacyRetry={legacyRetry}
-              configured={legacyRetry ? selectedRun?.criteria : data.suggested}
-              {...{ issue, t, api, demo }}
-              close={() => go({ start: "" }, true)}
-              created={open}
-            />
-          )}
+          {q.has("start") &&
+            ((!active(latest) && !issue.closed) ||
+              sessionStorage.getItem(startKey(owner, issue.url))) && (
+              <StartRunDrawer
+                openedAt={openedAt}
+                key={owner + issue.url}
+                owner={owner}
+                additionalBotIds={data.additionalBotIds}
+                localOnly={legacyRetry || data.localBrowser}
+                legacyRetry={legacyRetry}
+                configured={
+                  legacyRetry ? selectedRun?.criteria : data.suggested
+                }
+                {...{ issue, t, api, demo }}
+                close={() => go({ start: "" }, true)}
+                created={open}
+              />
+            )}
         </>
       )}
     </>

@@ -5,6 +5,7 @@ import {
   type Run,
   type T,
 } from "@/models/Workspace.model";
+import { useStartRecovery } from "./recovery.hook";
 import { runMetrics } from "@/services/RunMetrics.service";
 import { useRef, useState } from "react";
 import { MAX_CRITERIA } from "../../models/Criterion.model";
@@ -35,12 +36,14 @@ export function useStartRun({
   demo,
 }: StartRunProps) {
   const automatic = !demo && !localOnly && !configured?.length;
+  const recovery = useStartRecovery({ owner, issue, api, created });
   const recorded = useRef(false);
   function started(run: Run) {
     if (!recorded.current && (automatic || run.id === preview?.id)) {
       runMetrics(owner, demo).record(performance.now() - openedAt);
       recorded.current = true;
     }
+    if (automatic) recovery.clear();
     created(run);
   }
   const [criteria, setCriteria] = useState(() => {
@@ -65,6 +68,11 @@ export function useStartRun({
   const inFlight = useRef(false);
   async function submit() {
     if (busy || inFlight.current || (!preview && invalid)) return;
+    if (recovery.recovering) {
+      if (recovery.missing) recovery.clear();
+      else await recovery.check();
+      return;
+    }
     inFlight.current = true;
     setBusy(true);
     setError("");
@@ -73,6 +81,7 @@ export function useStartRun({
       if (automatic) {
         started(
           await api.autostart({
+            requestId: recovery.begin(),
             ...target,
             notes,
             lang: t("zh", "en") === "en" ? "en" : "zh",
@@ -104,6 +113,21 @@ export function useStartRun({
       } else started(await api.start({ ...target, id: preview.id }));
     } catch (e) {
       const code = (e as Error).message;
+      if (automatic) {
+        if (
+          [
+            "TimeoutError",
+            "TypeError",
+            "INVALID_RESPONSE",
+            "ERROR",
+            "AbortError",
+          ].includes(code)
+        ) {
+          recovery.recover();
+          return;
+        }
+        recovery.clear();
+      }
       if (
         preview &&
         !/^(STALE|DRAFT_PLAN|DRAFT_PERMISSION|EXISTS|ACTIVE|GIT|BOT(_.*)?|CLAUDE_.*|CODEX_.*|WORKFLOW|ACCESS|AUTH|CLOSED)$/.test(
@@ -126,7 +150,8 @@ export function useStartRun({
     setNotes,
     preview,
     setPreview,
-    busy,
+    busy: busy || recovery.checking,
+    recovery,
     error,
     unknown,
     invalid,

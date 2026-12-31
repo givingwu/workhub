@@ -38,15 +38,43 @@ export async function verifyDraftPreview(
     });
   });
   let configured = false;
+  let issue: unknown;
   await page.route("**/api/issue", async (route) => {
     const response = await route.fetch();
     const data = await response.json();
+    issue = data.issue;
     data.suggested = configured
       ? ["First", "Second", "购物车商品与数量保持不变"]
       : undefined;
     await route.fulfill({ response, json: data });
   });
   let starts = 0;
+  let lostId = "";
+  let ready = false;
+  const recoveredId = crypto.randomUUID();
+  await page.route("**/api/startStatus", async (route) => {
+    assert.equal(route.request().postDataJSON().requestId, lostId);
+    const run = {
+      id: recoveredId,
+      issue,
+      criteria: ["Retain currency"],
+      notes: "",
+      base: "abc",
+      branch: "main",
+      workflow: "FlowAgent",
+      bots: {},
+      budget: 5,
+      status: "review",
+      started: new Date().toISOString(),
+      step: "",
+      revision: 1,
+      diff: "",
+      events: [],
+    };
+    await route.fulfill({
+      json: ready ? { planning: false, run } : { planning: true },
+    });
+  });
   await page.route("**/api/autostart", async (route) => {
     const body = route.request().postDataJSON();
     assert.equal(body.authorizeDraft, true);
@@ -54,6 +82,13 @@ export async function verifyDraftPreview(
     for (const field of ["files", "checks", "command", "criteria"])
       assert.ok(!(field in body));
     starts++;
+    assert.match(body.requestId, /^[a-f0-9-]{36}$/);
+    if (starts === 2) {
+      lostId = body.requestId;
+      // The server accepted the request, but the JSON response was truncated in transit.
+      await route.fulfill({ contentType: "application/json", body: '{"id":' });
+      return;
+    }
     await route.fulfill({ status: 400, json: { error: "PLAN_INVALID" } });
   });
   await page.goto("about:blank");
@@ -85,7 +120,14 @@ export async function verifyDraftPreview(
   await page.setViewportSize({ width: 390, height: 844 });
   await shot("automatic-error");
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.keyboard.press("Escape");
+  await drawer.getByRole("button", { name: "Authorize and run" }).click();
+  await drawer.getByText(/Checking the previous request/).waitFor();
+  await shot("recover-planning");
+  ready = true;
+  await page.reload();
+  await page.waitForURL((url) => url.hash.includes(recoveredId));
+  assert.equal(starts, 2);
+  await page.unroute("**/api/startStatus");
   configured = true;
   await page.goto("about:blank");
   await page.goto(origin + "/#/issues/248?repo=sample%2Fpayments-web&start=1");

@@ -59,6 +59,7 @@ export const rpc = {
   metrics: bind(client.metrics.$post, contracts.metrics.output),
   states: bind(client.states.$post, contracts.states.output),
   issue: bind(client.issue.$post, contracts.issue.output),
+  startStatus: bind(client.startStatus.$post, contracts.startStatus.output),
   autostart: bind(client.autostart.$post, contracts.autostart.output, 480000),
   preview: bind(client.preview.$post, contracts.preview.output),
   visualReport: bind(client.visualReport.$post, contracts.visualReport.output),
