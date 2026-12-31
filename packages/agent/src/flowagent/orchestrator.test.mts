@@ -219,6 +219,80 @@ it("freezes coordination guidance independently of the Bot roster without granti
   expect(plan.workflow.agents.every((a) => !a.skills.length)).toBe(true);
 });
 
+it.each([8, 13])(
+  "reserves the last two slots in an ordinary %i-assignment run",
+  (budget) => {
+    const s = fixture();
+    expect(s.input.workflow.maxAssignments).toBe(13);
+    s.input.workflow.maxAssignments = budget;
+    s.cursor = budget - 3;
+    const fix = dispatchRequest(s, "fail", []).parse(
+      choice("dispatch:bot-002"),
+    ).target;
+    s.attempts.push({
+      definition: fix,
+      status: "succeeded",
+    } as RunState["attempts"][number]);
+    s.cursor++;
+    const after = dispatchRequest(s, "fail", []);
+    expect(after.schema.properties.action.enum).toEqual([
+      "stop",
+      "check:verifier",
+    ]);
+    s.attempts.push({
+      definition: after.parse(choice("check:verifier")).target,
+      status: "succeeded",
+    } as RunState["attempts"][number]);
+    s.checkSnapshot = "latest";
+    s.cursor++;
+    expect(
+      dispatchRequest(s, "fail", []).schema.properties.action.enum,
+    ).toEqual(["stop", "dispatch:bot-003"]);
+    s.cursor++;
+    expect(observe(s, "latest", () => {})).toBeUndefined();
+  },
+);
+
+it("allows another repair after failed checks at round eight and prioritizes review of a passing repair", () => {
+  const s = fixture();
+  s.cursor = 8;
+  s.id = "demo";
+  s.input.checks = [
+    {
+      id: "smoke",
+      criterionIds: ["AC-1"],
+      kind: "unit",
+      command: ["node", "test.js"],
+      reports: [],
+    },
+  ];
+  s.checkSnapshot = "current";
+  s.attempts = [
+    { definition: { type: "ai.implementation" }, status: "succeeded" },
+    { id: "test", definition: { type: "command.check" }, status: "succeeded" },
+  ] as RunState["attempts"];
+  s.evidence = [
+    {
+      attemptId: "test",
+      checkId: "demo-smoke",
+      output: "smoke",
+      snapshotId: "current",
+      passed: false,
+    },
+  ] as RunState["evidence"];
+  expect(
+    dispatchRequest(s, "fail", []).schema.properties.action.enum,
+  ).toContain("dispatch:bot-002");
+  s.evidence[0].passed = true;
+  expect(
+    dispatchRequest(s, "review", []).schema.properties.action.enum,
+  ).toEqual(["stop", "dispatch:bot-003"]);
+  s.evidence[0].snapshotId = "old";
+  expect(
+    dispatchRequest(s, "review", []).schema.properties.action.enum,
+  ).toContain("check:verifier");
+});
+
 it("limits skill selection to the assigned Bot's optional instructions", () => {
   const s = fixture();
   const skill = {

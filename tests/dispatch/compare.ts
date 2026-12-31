@@ -40,9 +40,9 @@ function load(root: string, id: string): Recorded {
 }
 function audit(s: Recorded, expected: Expected, fixed: boolean) {
   assert.equal(s.status, "completed", s.id + " " + s.status);
-  assert.equal(s.input.workflow.maxAssignments, 8);
+  assert.ok([8, 13].includes(s.input.workflow.maxAssignments!));
   assert.equal(s.input.workflow.agents.length, 5);
-  assert.ok(s.attempts.length <= 8);
+  assert.ok(s.attempts.length <= s.input.workflow.maxAssignments!);
   const attempts = s.attempts.map((a) => {
     assert.equal(a.status, "succeeded");
     const bot = s.input.workflow.agents.find(
