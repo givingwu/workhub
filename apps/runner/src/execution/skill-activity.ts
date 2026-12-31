@@ -8,13 +8,14 @@ const references = new Set(pstackPaths);
 export function observeSkills(
   publish: (kind: SkillActivity["kind"], skill: string, proof?: string) => void,
 ) {
-  const loaded = new Set<string>();
+  const available = new Set<string>();
   const artifacts = new Set<string>();
   const seen = new Map<string, { live: number; recorded: number }>();
   function call(value: unknown, fromTrace = false) {
     if (!value || typeof value !== "object") return;
-    const { name, args, status } = value as {
+    const { name, args, status, excerpts } = value as {
       name?: string;
+      excerpts?: unknown;
       args?: { id?: unknown; path?: unknown };
       status?: string;
     };
@@ -28,6 +29,18 @@ export function observeSkills(
     if (name !== "read_pstack") return;
     const path = args.path === undefined ? "" : args.path;
     if (typeof path !== "string" || (path && !references.has(path))) return;
+    // A delivered excerpt is eligible for an explicit citation, but never
+    // counts as a full document read or as use by itself.
+    const sources = path
+      ? [path]
+      : Array.isArray(excerpts)
+        ? excerpts.slice(0, 3)
+        : [];
+    for (const source of sources) {
+      if (typeof source !== "string" || !references.has(source)) continue;
+      const match = source.match(/^skills\/([\w-]+)\/SKILL\.md$/);
+      if (match) available.add("pstack:" + match[1]);
+    }
     // A live tail can skip earlier lines during a burst. Reconcile each
     // resource separately against the complete call list on completion.
     const counts = seen.get(path) ?? { live: 0, recorded: 0 };
@@ -51,7 +64,7 @@ export function observeSkills(
         typeof payload.skillId !== "string"
       )
         return;
-      loaded.add(payload.skillId);
+      available.add(payload.skillId);
       publish("loaded", payload.skillId);
     },
     trace: (value: unknown) => call(value, true),
@@ -63,9 +76,13 @@ export function observeSkills(
         const citation = line.match(
           /^(?:Applied|Used|已使用|已应用)\s+\x60?(pstack:[\w-]+)\x60?\s+(artifact-[a-f0-9-]{36})\b/i,
         );
-        if (citation && loaded.has(citation[1]) && artifacts.has(citation[2])) {
+        if (
+          citation &&
+          available.has(citation[1]) &&
+          artifacts.has(citation[2])
+        ) {
           publish("cited", citation[1], citation[2]);
-          loaded.delete(citation[1]);
+          available.delete(citation[1]);
         }
       }
     },

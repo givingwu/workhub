@@ -4,7 +4,7 @@
 
 浏览器只调用同源 Workhub Server。Server 通过本机 gh 或 glab 验证身份和读取权限，将运行请求交给 Runner。当前 Server 与 Runner 在同一 Node 进程。Workhub 使用单一工作区账号，Bots 的名称和指令按平台身份保存。切换账号不会在命令行注销用户，活动运行期间禁止切换。
 
-[FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/src/execution/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。逐步审批模式最多分派八次，启动时授权文件范围的草稿模式最多分派十三次。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
+[FlowAgent Core](../packages/agent/src/flowagent/orchestrator.mts) 根据目标、候选、检查结果和未满足条件生成一次分派。[Runner](../apps/runner/src/execution/engine.mts) 负责 Git、审批、工具调用和结果持久化。调度者没有工具权限。逐步审批模式和启动时授权文件范围的草稿模式默认都最多分派十三次。重复两次且无进展、仅缺人工观察或用尽预算时结束自动执行。
 
 [FlowService](../apps/runner/src/execution/flow.ts) 将预览和议题关联到执行记录。Workhub 用 Drizzle 读写原 workhub.sqlite 索引，执行记录保留 flowtory/flowtory.sqlite 和原工作树。服务重启后执行中的任务标为中断，新版待审批可恢复。旧版 Mastra 未结束的任务标记中断并使未使用授权失效。升级前应先处理正在运行或待批准的旧任务并备份数据目录。原历史按原始快照展示。
 
@@ -54,13 +54,15 @@ Bots 页的三个角色分别用于分析、修复与独立复核。名称和指
 
 在 Bots 的角色分组中新增 Bot，选择该角色的默认项后保存。初始绑定为内置 Bot。保存使用账号独立的配置修订号，冲突时需重新加载。更改指令、名称、Runtime、启用状态、Skill 或 MCP 会更新相应 Bot 的版本。停用或删除默认项后需明确重新绑定。验证旧预览时比较保存的配置修订号，已启动的 Run 继续读取原快照。
 
-FlowAgent 默认使用本机 Codex 决策，可在设置中为当前账号选择 Claude Code。修改主调度后需要重新预览，在途运行保留启动时的配置。Research、Fix 和 Review 各保留一个默认绑定，Fix 可同时提供多个候选，支持 Codex CLI 和 Claude Code。预览和启动会检测所需 CLI 的安装及登录状态。Skill 提供引用证据和回归分析两组指令。受控 MCP 目录提供只读的 `workhub.node_version`，返回运行 Runner 的 Node 版本。调用由原 Flowtory 网关核对绑定和只读声明。可在每次尝试的「日志与产物」核对加载的 Skill 和实际调用的工具及结果。
+FlowAgent 默认使用本机 Codex 决策，可在设置中为当前账号选择 Claude Code 或 AGY。修改主调度后需要重新预览，在途运行保留启动时的配置。Research、Fix 和 Review 各保留一个默认绑定，Fix 可同时提供多个候选，支持 Codex CLI 和 Claude Code。预览和启动会检测所需 CLI 的安装及登录状态。Skill 提供引用证据和回归分析两组指令。受控 MCP 目录提供只读的 `workhub.node_version`，返回运行 Runner 的 Node 版本。调用由原 Flowtory 网关核对绑定和只读声明。可在每次尝试的「日志与产物」核对加载的 Skill 和实际调用的工具及结果。
 
 ### 多候选分派
 
 默认加入当前账号已启用、与默认 Fix 同为 Codex 且 Skills 和 MCP 配置相同的自定义 Fix。Research 和 Review 保留单一绑定。若希望限定某个议题的候选，在本机 `checks.json` 对应议题的条目中添加 `"additionalBotIds": ["bot-…", "bot-…"]`，填入当前账号已有且启用的额外 Bot ID。该数组覆盖自动扩展范围，空数组表示仅保留三个绑定。不要重复列出已绑定的 Bot。预览核对候选、版本和权限，候选缺失或配置改变时修正配置并重新预览。省略该字段即可恢复默认范围，已启动的 Run 保持原快照。
 
 FlowAgent 在原 ReAct 循环中结合议题、基准提交的技术栈线索、冻结能力及当前检查记录串行选人。执行时间线中展开分派，点击检查证据可定位到当次尝试。评估前单独记录各任务可接受的执行者，不向模型提供预期答案。系统检查与人工审批不计入 Bot 选人次数。
+
+新运行默认最多派发 13 次，系统检查和 Bot 任务都占用派发次数。已冻结的上限继续生效。只剩两次时不再派发新修复。修改后下一步需复测，全部检查通过后优先独立评审。最后一次若已有检查快照，只允许独立评审或停止。遇到阻塞、无进展或需要人工证据时仍可提前停止。评审不会将失败的检查改判为通过。
 
 运行 `pnpm test` 检查配置、审批和证据，运行 `pnpm test:browser` 检查演示工作台交互、预取、骨架屏和错误恢复。真实 CLI 联调请使用独立 WORKHUB_HOME，复制已审核的 checks.json 后再预览。
 
@@ -173,7 +175,9 @@ For a new task on an issue whose earlier draft has merged, set an explicit `deli
 
 密钥按工作台账号隔离，存放在 Workhub 数据目录的 cloud-models 子目录中。文件是明文，Unix 权限 600，勿提交到仓库或分享备份。重复添加同一服务商和模型可替换密钥。保存立即生效，其他打开的设置页每 15 秒同步。切回本机后可移除未被活动 Run 占用的模型。
 
-启用后，新的调度请求可能把议题、代码片段、验收条件、Bot 指令和检查输出传给该服务商。请先确认数据允许外发。仅 FlowAgent 使用云端模型，Bot、Git、工具和审批权限不变。切换模型后需要重新预览，既有 Run 保留原模型。模型不可用时不自动切换服务商。AGY 等尚未适配的 CLI 仅按文件名检测，不会自动执行。
+启用后，新的调度请求可能把议题、代码片段、验收条件、Bot 指令和检查输出传给该服务商。请先确认数据允许外发。仅 FlowAgent 使用云端模型，Bot、Git、工具和审批权限不变。切换模型后需要重新预览，既有 Run 保留原模型。模型不可用时不自动切换服务商。其他尚未适配的 CLI 仅按文件名检测，不会自动执行。
+
+本机 AGY（Antigravity CLI，已验证 1.6.7）需先执行 `agy login`，确认 `agy models` 可用。在 Settings → Agent runtime 选择 AGY。优先使用 `~/.local/bin/agy`，其次使用 PATH。选择和运行预检时检查模型列表。调度使用本机 CLI 的默认模型，任务上下文可能发送给其模型服务。AGY 仅在独立临时目录内返回结构化分派决策，禁止工具调用。Bot 执行环境保持独立。
 
 ## Cloud agents
 
@@ -189,6 +193,15 @@ Workhub checks the agent and environment before selecting Qoder for this workspa
 
 Issues, notes, criteria, Bot instructions, execution history and check output can contain sensitive information and source code. Only enable this for data approved for Qoder. Dispatches can incur charges. Cancellation and archiving are best effort. Check Qoder for remaining sessions after network failures. Select a local CLI for future runs to stop using the cloud. Existing runs retain their pinned runtime.
 
+### Skill discovery
+
+Before dispatch, FlowAgent sees up to three hints per Bot, limited to its enabled optional instructions. The role, current failed checks and Issue title or description determine the ranking. The decision event records the assigned Bot's recommendations and selected IDs separately. FlowAgent may decline all hints or choose other allowed skills. Only selected optional instructions reach the Bot automatically. Explicit searches can still return reference excerpts.
+
+With a frozen pstack binding, the local gateway exposes a read-only `read_pstack` tool. Empty arguments list the pinned paths and put three skill descriptions for the current Research, Fix or Review role first. The role comes from the frozen bot, not the caller. A recommendation neither enables a skill nor records a document read. For up to three top skill matches, the gateway includes a short procedure alongside the applicability summary. These Workhub summaries cover the 60 bundled skills. Full instructions and exceptions remain available by exact path. Successful tool traces include the paths delivered in `excerpts`. An excerpt on its own counts only as part of the lookup.
+
+- `{"query":"regression"}` searches bundle paths and skill descriptions. It returns up to ten matches, favoring path matches. Short Chinese terms such as `调试`, `回归` and `验证` also work.
+- `{"path":"skills/blast-radius/SKILL.md"}` reads one verified document. Query and path are mutually exclusive. Search and directory calls count as lookups. The preview excludes query text.
+
 ### Live Workspace previews
 
 The local UI requests a private, read-only stream for up to four run IDs. The server verifies the session, run owner and remote issue before opening it, rechecks account continuity and renews the stream every two minutes. The shared event stream still carries invalidations only.
@@ -196,7 +209,7 @@ The local UI requests a private, read-only stream for up to four run IDs. The se
 - Code previews sample worktree diffs after gateway activity and on completion. The caret and progressive reveal replay a saved diff of up to 6,000 characters. They do not capture individual keystrokes. Reduced motion shows the full excerpt immediately.
 - Built-in Playwright checks send JPEG frames on load, before clicks and after actions over a separate pipe. Between actions, the runner samples changed frames every 150 ms when available. The pointer marks the target center measured before the click. Ordinary checkbox and radio inputs stay visible. All other inputs, text areas, editable elements and regions marked `data-private` or `data-sensitive` are masked. Other visible content may still appear. Use test data. Oversize frames may be skipped.
 - Expand a monitor and open **Skills Activity**. The latest snapshot counts events across the 64 most recent groups by agent, action and skill or resource. Loaded counts instruction injections, including repeated coordinator rounds. Lookups count successful `read_pstack` requests, separating index queries from document reads.
-- Used counts successful skill commands, successful skill MCP calls, and explicit report citations. A citation line such as `Applied pstack:principle-prove-it-works artifact-<UUID>` requires a loaded skill and a successful read of that artifact in the same attempt. Supported prefixes are `Applied`, `Used`, `已应用` and `已使用`. A citation records attribution by the agent. A zero count means there was no qualifying evidence. No prompt changes are needed to collect activity.
+- Used counts successful skill commands, successful skill MCP calls, and explicit report citations. A citation line such as `Applied pstack:principle-prove-it-works artifact-<UUID>` requires a skill that was loaded, appeared in returned procedure excerpts or had its exact `SKILL.md` successfully read, plus a successful read of that artifact in the same attempt. Supported prefixes are `Applied`, `Used`, `已应用` and `已使用`. A citation records attribution by the agent. A zero count means there was no qualifying evidence. No prompt changes are needed to collect activity.
 - The activity strip shows the execution phase, observed tool call count and time since the last update. Pausing the preview hides live activity until playback resumes.
 - Tests show check boundaries, duration and recognized progress counters. Arbitrary command output, model prompts and reasoning are excluded.
 - Runner retains at most 16 preview frames per run, including up to six screenshots, for up to 12 runs. Buffers expire after two minutes of inactivity. The open tab keeps a bounded history until the monitors unmount. Previews have no effect on verdicts or approvals. Demo scenes are simulated.

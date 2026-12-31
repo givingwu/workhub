@@ -40,6 +40,7 @@ export function createGatewayPolicy(
     name: string,
     args: unknown,
     fn: () => unknown | Promise<unknown>,
+    excerpts?: readonly string[],
   ) {
     const start = Date.now();
     try {
@@ -52,6 +53,7 @@ export function createGatewayPolicy(
           args,
           durationMs: Date.now() - start,
           status: "succeeded",
+          excerpts: excerpts?.length ? excerpts : undefined,
           at: new Date().toISOString(),
         }) + "\n",
         { mode: 0o600 },

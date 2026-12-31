@@ -141,7 +141,7 @@ export async function runAiStep(
             (agent.skills.some((s) => s.onDemand) &&
             gatewayTools?.includes("read_artifact") &&
             state.artifacts.length
-              ? "\nIf a skill informs a concrete action, read the relevant immutable evidence with read_artifact first. In your report, cite it on its own line as Applied <exact-skill-id> artifact-<id> followed by the specific action. Only cite actual use and successful reads. For structured reviews include citations as separate lines in the relevant criterion reason. Never change the required output schema."
+              ? "\nIf a skill informs a concrete action, read the relevant immutable evidence with read_artifact first. In your report, cite it on its own line as Applied pstack:<name> artifact-<id> followed by the specific action. Copy the complete skill id attribute including its pstack: prefix. Only cite actual use and successful reads. For structured reviews include citations as separate lines in the relevant criterion reason. Never change the required output schema."
               : ""),
 
       gatewayTools,

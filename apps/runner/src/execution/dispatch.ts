@@ -68,6 +68,7 @@ export async function decideNextStep(
       target: target?.id,
       assignment: target?.title,
       bot: target?.agentId,
+      recommendations: decision.recommendations,
       skillIds: target?.config.skillIds,
       reason: decision.reason,
     },

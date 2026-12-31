@@ -159,3 +159,82 @@ test("skill activity distinguishes repeated index lookups, reads and verified us
   assert.equal(monitor.since("b", 0).length, 0);
   assert(!JSON.stringify(rows()).includes("unlisted"));
 });
+
+test("discovered skills require both a successful document read and a cited artifact", async () => {
+  const { observeSkills } =
+    await import("../apps/runner/src/execution/skill-activity.ts");
+  const events: string[] = [];
+  const tracker = observeSkills((kind) => events.push(kind));
+  const id = "artifact-50fee1a0-05e3-4d01-91ac-de922beb837a";
+  const report = "Applied pstack:how " + id;
+  tracker.event("tool.called", {
+    name: "read_artifact",
+    status: "succeeded",
+    args: { id },
+  });
+  tracker.event("tool.called", {
+    name: "read_pstack",
+    status: "succeeded",
+    args: { query: "how" },
+  });
+  const doc = { name: "read_pstack", args: { path: "skills/how/SKILL.md" } };
+  tracker.event("tool.called", { ...doc, status: "failed" });
+  tracker.report(report);
+  assert.deepEqual(events, ["index"]);
+  tracker.event("tool.called", { ...doc, status: "succeeded" });
+  tracker.report("Applied pstack:why " + id);
+  tracker.report(report.replace("50fee", "60fee"));
+  assert.deepEqual(events, ["index", "document"]);
+  tracker.report(report);
+  tracker.report(report);
+  assert.deepEqual(events, ["index", "document", "cited"]);
+});
+
+test("a returned preview is not a load or read and only supports a matching evidence citation", async () => {
+  const { observeSkills } =
+    await import("../apps/runner/src/execution/skill-activity.ts");
+  const events: string[] = [];
+  const tracker = observeSkills((kind, skill) =>
+    events.push(kind + ":" + skill),
+  );
+  const id = "artifact-50fee1a0-05e3-4d01-91ac-de922beb837a";
+  const call = {
+    name: "read_pstack",
+    status: "succeeded",
+    args: { query: "guide" },
+    excerpts: ["skills/technical-writing/SKILL.md", "skills/unlisted/SKILL.md"],
+  };
+  tracker.trace(call);
+  tracker.event("tool.called", call);
+  tracker.report("Applied pstack:technical-writing " + id);
+  tracker.event("tool.called", {
+    name: "read_artifact",
+    status: "succeeded",
+    args: { id },
+  });
+  tracker.report(
+    "Applied pstack:unlisted " + id + "\nApplied pstack:how " + id,
+  );
+  assert.deepEqual(events, ["index:"]);
+  tracker.report("Applied pstack:technical-writing " + id);
+  assert.deepEqual(events, ["index:", "cited:pstack:technical-writing"]);
+});
+
+test("a suggested procedure alone counts as neither a load, lookup nor use", async () => {
+  const { observeSkills } =
+    await import("../apps/runner/src/execution/skill-activity.ts");
+  const events: string[] = [];
+  const tracker = observeSkills((kind, id) => events.push(kind + ":" + id));
+  const id = "artifact-50fee1a0-05e3-4d01-91ac-de922beb837a";
+
+  tracker.report("Applied pstack:how " + id + " traced source");
+  tracker.event("tool.called", {
+    name: "read_artifact",
+    args: { id },
+    status: "succeeded",
+  });
+  tracker.report("Applied pstack:why " + id + " checked history");
+  assert.deepEqual(events, []);
+  tracker.report("Applied pstack:how " + id + " traced source");
+  assert.deepEqual(events, []);
+});

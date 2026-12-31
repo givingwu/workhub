@@ -77,6 +77,7 @@ export class LocalCli implements Runtime {
         root: input.cwd,
         enabledTools,
         pstack: pstack.length ? pstackDigest : undefined,
+        pstackRole: pstack.length ? input.agent.role : undefined,
         write: input.write,
         writeFiles: input.writeFiles,
         commands: input.commands,
@@ -109,7 +110,7 @@ export class LocalCli implements Runtime {
       if (skill.execution?.kind === "file")
         content = readFileSync(skill.execution.path, "utf8");
       if (content.length > 60000) throw Error("Skill instructions exceed 60KB");
-      prompt += `\n<skill name=${JSON.stringify(skill.name)}>\n${content}\n</skill>`;
+      prompt += `\n<skill name=${JSON.stringify(skill.name)} id=${JSON.stringify(skill.id)}>\n${content}\n</skill>`;
       input.onEvent("skill.loaded", skill.name, {
         skillId: skill.id,
         kind: skill.execution?.kind || "instructions",

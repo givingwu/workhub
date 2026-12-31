@@ -332,3 +332,39 @@ it("limits skill selection to the assigned Bot's optional instructions", () => {
   for (const action of ["dispatch:bot-001", "check:verifier"])
     expect(() => select(["ui"], action)).toThrow();
 });
+
+it("recommends only enabled optional skills before dispatch and allows declining them all", () => {
+  const s = fixture();
+  s.input.task = JSON.stringify({
+    title: "TypeScript API bug",
+    description: "兼容",
+  });
+  const bot = s.input.workflow.agents.find((a) => a.id === "bot-002")!;
+  const optional = {
+    id: "pstack:principle-boundary-discipline",
+    name: "boundary",
+    onDemand: true,
+    description: "validate",
+    execution: { kind: "instructions" as const, text: "private skill body" },
+  };
+  bot.skills = [
+    optional,
+    { ...optional, id: "pstack:typescript-best-practices", enabled: false },
+    { ...optional, id: "pstack:blast-radius", onDemand: false },
+  ];
+  const req = observe(s, "head", () => {})!;
+  const parsed = req.parse(
+    JSON.stringify({
+      action: "dispatch:bot-002",
+      skillIds: [],
+      assignment: "Fix",
+      reason: "No optional skills needed",
+    }),
+  );
+  expect(parsed.recommendations).toEqual([
+    { skillId: optional.id, reasons: ["issue: public boundary"] },
+  ]);
+  expect(req.prompt).toContain("issue: public boundary");
+  expect(req.prompt).not.toContain("private skill body");
+  expect(parsed.target?.config.skillIds).toEqual([]);
+});

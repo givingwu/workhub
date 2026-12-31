@@ -1,8 +1,5 @@
-import {
-  pstackDigest,
-  pstackPaths,
-  readPstack,
-} from "@workhub/contracts/pstack";
+import { pstackDigest, readPstack } from "@workhub/contracts/pstack";
+import { pstackIndex, type DiscoveryRole } from "./pstack-index.mts";
 import { createHash } from "node:crypto";
 import { createGatewayPolicy } from "./gateway-policy.ts";
 // A per-attempt MCP capability gateway. CLI agents receive only this server.
@@ -23,6 +20,7 @@ import { ProcessManager } from "../local/process.mts";
 
 interface Config {
   pstack?: string;
+  pstackRole?: DiscoveryRole;
   enabledTools?: string[];
   root: string;
   write: boolean;
@@ -46,14 +44,29 @@ if (config.pstack === pstackDigest && enabled("read_pstack"))
     "read_pstack",
     {
       description:
-        "Read a bundled pstack Markdown reference. Omit path to list documents. Paths are relative to the pstack root, e.g. skills/poteto-mode/playbooks/bug-fix.md.",
+        "Browse by role with empty arguments, search skill descriptions by query, or read one pinned Markdown document by exact bundle-relative path.",
       annotations: { readOnlyHint: true },
-      inputSchema: { path: z.string().max(250).optional() },
+      inputSchema: {
+        path: z.string().max(250).optional(),
+        query: z.string().max(100).optional(),
+      },
     },
-    (args) =>
-      traced("read_pstack", args, () =>
-        args.path ? readPstack(args.path) : pstackPaths.join("\n"),
-      ),
+    (args) => {
+      const excerpts: string[] = [];
+      return traced(
+        "read_pstack",
+        args,
+        () => {
+          if (args.path && args.query) throw Error("Choose path or query");
+          return args.path
+            ? readPstack(args.path)
+            : pstackIndex(config.pstackRole, args.query, (path) =>
+                excerpts.push(path),
+              );
+        },
+        excerpts,
+      );
+    },
   );
 if (enabled("read_artifact") && config.artifactRoot && config.artifacts?.length)
   server.registerTool(
