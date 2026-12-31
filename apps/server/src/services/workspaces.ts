@@ -81,7 +81,6 @@ export async function localProjects(
 // Other CLIs are discovered by name only. Never run an unsupported adapter.
 export async function detectTools() {
   const names = [
-    "agy",
     "gemini",
     "opencode",
     "aider",

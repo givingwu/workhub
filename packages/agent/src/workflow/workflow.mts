@@ -209,7 +209,10 @@ export function draft(p: Preview, root: string | null, browserRunner?: string) {
     revision: 1,
     executionMode: "react" as const,
     flowRuntime: p.flowRuntime ?? "codex",
-    ...(p.flowRuntime && p.flowRuntime !== "codex" && p.flowRuntime !== "claude"
+    ...(p.flowRuntime &&
+    p.flowRuntime !== "codex" &&
+    p.flowRuntime !== "claude" &&
+    p.flowRuntime !== "agy"
       ? { cloudTarget: p.runtime }
       : {}),
     maxAssignments: writeFiles ? autonomousAssignments : policy.maxAssignments,

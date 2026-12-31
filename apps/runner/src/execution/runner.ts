@@ -67,10 +67,10 @@ export class LocalRunner {
   ) {
     return new ModelDirectory(this.root).catalog(input, isCurrent);
   }
-  async inspect(kind = "codex", owner?: string) {
+  async inspect(kind = "codex", owner?: string, discoveryOnly = false) {
     if (kind.startsWith("llm:"))
       return new ModelDirectory(this.root).inspect(kind, owner);
-    return inspectRuntime(kind, exec);
+    return inspectRuntime(kind, exec, discoveryOnly);
   }
   async runtime() {
     const info = await this.inspect();

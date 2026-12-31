@@ -71,7 +71,9 @@ export default function FlowAgentCard({
               ? "Codex"
               : session.flowRuntime === "claude"
                 ? "Claude Code"
-                : session.flowRuntime}
+                : session.flowRuntime === "agy"
+                  ? "AGY"
+                  : session.flowRuntime}
           </span>
           <ArrowUpRight />
         </Link>

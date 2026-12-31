@@ -21,13 +21,20 @@ export async function loadProfile(
   demo: boolean,
   change?: ProfileChange,
 ) {
-  const [info, claude, detected] = await Promise.all([
+  const [info, claude, agy, detected] = await Promise.all([
     demo
       ? runner.runtime().then((version) => ({ version, reason: null }))
       : adapter.inspect(),
     demo
       ? { version: "Claude · demo", reason: undefined }
       : adapter.inspect("claude"),
+    demo
+      ? { version: "AGY · demo", reason: null }
+      : adapter.inspect(
+          "agy",
+          undefined,
+          change?.kind !== "flowRuntime" || change.input.kind !== "agy",
+        ),
     demo ? [] : detectTools(),
   ]);
   const selected =
@@ -40,7 +47,7 @@ export async function loadProfile(
       ? await adapter.inspect("qoder")
       : { version: "", reason: null };
   const runtimes: Record<string, { version: string; reason?: string | null }> =
-    { codex: info, claude, qoder };
+    { codex: info, claude, agy, qoder };
   if (selected === "claude-managed") {
     runtimes[selected] = demo
       ? { version: "Claude Managed Agents · demo", reason: null }

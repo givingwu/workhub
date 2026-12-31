@@ -130,6 +130,19 @@ export const message = (code: string, t: T) =>
       "请粘贴当前主机的 HTTPS 仓库或议题链接，不含凭据或参数",
       "Use an HTTPS repository or issue URL on this host without credentials or parameters",
     ),
+    AGY_MISSING: t(
+      "未找到 AGY，请检查 Runner 的 PATH 或 ~/.local/bin",
+      "AGY not found. Check runner PATH or ~/.local/bin.",
+    ),
+    AGY_LOGIN: t(
+      "无法获取 AGY 模型，请检查网络并运行 agy login 后重试",
+      "Cannot list AGY models. Check connectivity and run agy login.",
+    ),
+    AGY_FAILED: t(
+      "AGY 调度失败，请检查登录状态和 CLI 版本",
+      "AGY dispatch failed. Check sign-in and CLI version.",
+    ),
+    AGY_TIMEOUT: t("AGY 调度超时", "AGY dispatch timed out"),
     CODEX_MISSING: t(
       "本机找不到 Codex CLI，请检查安装和 Runner 路径",
       "Codex CLI is unavailable. Check installation and runner PATH.",

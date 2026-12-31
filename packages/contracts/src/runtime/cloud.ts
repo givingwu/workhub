@@ -12,7 +12,7 @@ export type ManagedAgent = keyof typeof managedAgents;
 export const isManagedAgent = (kind: string): kind is ManagedAgent =>
   Object.hasOwn(managedAgents, kind);
 export const coordinator = z.union([
-  z.enum(["codex", "claude", "qoder", "claude-managed"]),
+  z.enum(["codex", "claude", "agy", "qoder", "claude-managed"]),
   modelId,
 ]);
 export type Coordinator = z.infer<typeof coordinator>;

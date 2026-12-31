@@ -63,7 +63,7 @@ export default function FlowRuntime({
         disabled={disabled}
         aria-label={t("选择运行环境", "Select runtime")}
       >
-        {(["codex", "claude"] as const).map((id) => {
+        {(["codex", "claude", "agy"] as const).map((id) => {
           const info = session.runtimes?.[id];
           return (
             <RuntimeOption
@@ -71,7 +71,13 @@ export default function FlowRuntime({
               id={id}
               selected={current === id}
               choose={inspect}
-              name={id === "codex" ? "Codex" : "Claude Code"}
+              name={
+                id === "codex"
+                  ? "Codex"
+                  : id === "agy"
+                    ? "AGY · Antigravity"
+                    : "Claude Code"
+              }
               detail={info?.version}
               problem={
                 !info
@@ -160,9 +166,7 @@ export default function FlowRuntime({
       {!!session.detected?.length && (
         <p className="hint">
           {t("已检测到，暂不支持执行", "Detected, execution unsupported")} ·{" "}
-          {session.detected
-            .map((name) => (name === "agy" ? "AGY (agy)" : name))
-            .join(" · ")}
+          {session.detected.join(" · ")}
         </p>
       )}
       {!session.demo && (
@@ -301,7 +305,8 @@ function RuntimeOption({
   selected: boolean;
   choose: (id: Session["flowRuntime"]) => Promise<void>;
 }) {
-  const Icon = id === "codex" || id === "claude" ? Terminal : Cloud;
+  const Icon =
+    id === "codex" || id === "claude" || id === "agy" ? Terminal : Cloud;
   return (
     <label className="relative flex gap-3 flex-1 min-w-0 items-center py-4 cursor-pointer has-disabled:cursor-default">
       <span className="grid size-9 place-items-center rounded-lg bg-tone shrink-0">
