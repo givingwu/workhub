@@ -1,3 +1,4 @@
+import { observeSkills } from "./skill-activity.ts";
 import { join } from "node:path";
 
 import { coverageAdvisory } from "@workhub/contracts/acceptance";
@@ -89,6 +90,22 @@ export async function runAiStep(
     if (result === null) return null;
     state.outputs[step.id + ":skill:" + skill.id] = result;
   }
+  const phase = write
+    ? "implementation"
+    : step.type === "ai.verification"
+      ? "verification"
+      : "analysis";
+  ports.monitor?.activity(state.id, phase);
+  const tracker = observeSkills((kind, skill, proof) =>
+    ports.monitor?.skill(state.id, agent.name, kind, skill, proof),
+  );
+  const stopPreview = ports.monitor?.observeWrites(
+    state.id,
+    join(ports.root, "runs", state.id, "attempts", attempt.id, "calls.jsonl"),
+    write ? () => ports.repository.diff(state.id, state.worktree!) : undefined,
+    (count) => ports.monitor?.activity(state.id, phase, count),
+    tracker.trace,
+  );
   let result: AiResult;
   try {
     result = await ports.ai.run({
@@ -134,8 +151,10 @@ export async function runAiStep(
               evidence.map((e) => e.id),
             )
           : undefined,
-      onEvent: (type, message, payload) =>
-        ports.journal.event(state, step.id, type, message, payload, attempt.id),
+      onEvent: (type, message, payload) => {
+        ports.journal.event(state, step.id, type, message, payload, attempt.id);
+        tracker.event(type, payload);
+      },
     });
   } catch (error) {
     if (error instanceof AiRuntimeFailure) {
@@ -160,6 +179,9 @@ export async function runAiStep(
       }
     }
     throw error;
+  } finally {
+    stopPreview?.();
+    ports.monitor?.activity(state.id, "coordinating");
   }
   ports.journal.processArtifact(state, attempt, result.processLog);
   const runtimeArtifact = ports.journal.artifact(
@@ -174,6 +196,7 @@ export async function runAiStep(
     "report",
     result.text,
   );
+  tracker.report(result.text);
   const after = await ports.repository.snapshot(state.id, state.worktree!);
   if (!write && before !== after)
     throw Error("Read-only AI step modified the checkout");
@@ -188,6 +211,7 @@ export async function runAiStep(
     state.review = undefined;
     state.reviewArtifactIds = [];
     const finalDiff = await ports.repository.diff(state.id, state.worktree!);
+    ports.monitor?.code(state.id, finalDiff);
     ports.journal.artifact(state, attempt, "diff", finalDiff);
     const advisories = coverageAdvisory(finalDiff, state.input.criteria);
     if (advisories.length) {

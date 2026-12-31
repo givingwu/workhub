@@ -54,6 +54,7 @@ export class ProcessManager {
       stdin?: string;
       timeoutMs?: number;
       signal?: AbortSignal;
+      onPreview?: (frame: string) => void;
       onLine?: (line: string) => void;
       envNames?: string[];
       maxOutput?: number;
@@ -115,11 +116,32 @@ export class ProcessManager {
       });
       const child = spawn(argv[0], argv.slice(1), {
         cwd: options.cwd,
-        env: minimalEnv(options.envNames),
+        env: {
+          ...minimalEnv(options.envNames),
+          ...(options.onPreview ? { WORKHUB_PREVIEW_PIPE: "1" } : {}),
+        },
         shell: false,
         detached: process.platform !== "win32",
-        stdio: ["pipe", "pipe", "pipe"],
+        stdio: ["pipe", "pipe", "pipe", options.onPreview ? "pipe" : "ignore"],
       });
+      const preview = child.stdio[3];
+      if (options.onPreview && preview && "read" in preview) {
+        let pending = "";
+        preview.on("error", () => preview.destroy());
+        preview.on("data", (chunk: Buffer) => {
+          pending += chunk.toString("ascii");
+          const lines = pending.split("\n");
+          pending = lines.pop()!;
+          if (pending.length > 180080) pending = "";
+          for (const line of lines) {
+            try {
+              options.onPreview?.(line);
+            } catch {
+              /* A dropped preview cannot fail a command. */
+            }
+          }
+        });
+      }
       const group = this.children.get(owner) || new Set();
       group.add(child);
       this.children.set(owner, group);
@@ -149,8 +171,8 @@ export class ProcessManager {
         options.timeoutMs || 600000,
       );
       const max = options.maxOutput || 2 * 1024 * 1024;
-      child.stdout.setEncoding("utf8");
-      child.stderr.setEncoding("utf8");
+      child.stdout!.setEncoding("utf8");
+      child.stderr!.setEncoding("utf8");
       const consume = (channel: "stdout" | "stderr", data: string) => {
         if (reason) return;
         const bytes = Buffer.from(data),
@@ -177,8 +199,8 @@ export class ProcessManager {
         }
         if (bytes.length > available) stop("output_limit");
       };
-      child.stdout.on("data", (data: string) => consume("stdout", data));
-      child.stderr.on("data", (data: string) => consume("stderr", data));
+      child.stdout!.on("data", (data: string) => consume("stdout", data));
+      child.stderr!.on("data", (data: string) => consume("stderr", data));
       child.on("error", (e) => {
         stderr += e.message;
         reason = "spawn_error";
@@ -231,8 +253,8 @@ export class ProcessManager {
         if (stream && !logFailed) stream.end(finish);
         else finish();
       });
-      child.stdin.on("error", () => {});
-      child.stdin.end(options.stdin || "");
+      child.stdin!.on("error", () => {});
+      child.stdin!.end(options.stdin || "");
     });
   }
   cancel(owner: string) {

@@ -15,10 +15,12 @@ import { assess, outcome } from "@workhub/agent/verification";
 
 import { executeRun } from "./execute.ts";
 import { createRunJournal } from "./journal.ts";
+import { RunMonitor } from "./monitor.ts";
 import type { ExecutionPorts } from "./ports.ts";
 import { createPreflight } from "./preflight.ts";
 import { createReview } from "./review.ts";
 export class RunExecutor {
+  readonly monitor = new RunMonitor();
   readonly processes: ProcessManager;
   repository: Repository;
   readonly mcp: McpConnections;
@@ -104,6 +106,7 @@ export class RunExecutor {
       ai: this.ai,
       runMcp: this.runMcp,
       journal: this.journal,
+      monitor: this.monitor,
     };
   }
   activate(id: string) {

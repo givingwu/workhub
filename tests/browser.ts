@@ -1,3 +1,4 @@
+import { verifyMonitorPipe, verifyPreviewMask } from "./monitor-browser.ts";
 import { verifyBrowserPlans } from "./component-browser.ts";
 import { verifyDraftPreview } from "./draft-preview.ts";
 import { verifyDeliveryStates } from "./delivery-browser.ts";
@@ -258,3 +259,5 @@ try {
   await browser.close();
 }
 await verifyBrowserPlans();
+await verifyMonitorPipe();
+await verifyPreviewMask();

@@ -20,6 +20,15 @@ export async function decideNextStep(
   const { agent, prompt, schema, parse } = request;
   const attemptId = "dispatch-" + randomUUID();
   const attemptDir = join(ports.root, "runs", state.id, "attempts", attemptId);
+  for (const skill of state.input.workflow.guidance?.skills ?? []) {
+    ports.monitor?.skill(state.id, "FlowAgent", "loaded", skill.id);
+    ports.journal.event(state, "workflow", "skill.loaded", skill.id, {
+      skillId: skill.id,
+      agentId: agent.id,
+      kind: "instructions",
+      attemptId,
+    });
+  }
   const result = await ports.ai.run({
     runId: state.id,
     attemptId,

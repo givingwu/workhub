@@ -1,8 +1,10 @@
+import { monitorFrame, monitorRequest } from "@workhub/contracts/browser";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createFactory } from "hono/factory";
 import { validator } from "hono/validator";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { streamSSE } from "hono/streaming";
+import { streamSSE, stream } from "hono/streaming";
 import {
   contracts,
   type Action,
@@ -17,7 +19,7 @@ type Endpoints = {
 };
 const endpoints: Endpoints = contracts;
 type Dispatch = (
-  action: Action | "events",
+  action: Action | "events" | "monitor",
   input: object,
   signal?: AbortSignal,
 ) => Promise<unknown>;
@@ -129,6 +131,45 @@ export function createApp(
       await next();
     },
   );
+  // Private, account-checked response, separate from the public invalidation stream.
+  app.post("/api/monitor", async (c) => {
+    const request = monitorRequest.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!request.success) throw new PublicError("INVALID");
+    const read = await handle("monitor", request.data, c.req.raw.signal);
+    if (typeof read !== "function") throw new PublicError("ACCESS");
+    c.header("Content-Type", "application/x-ndjson");
+    return stream(c, async (output) => {
+      let stopped = false;
+      const closeMonitor = (event?: string) => {
+        if (!event) stopped = true;
+      };
+      listeners.add(closeMonitor);
+      output.onAbort(() => {
+        stopped = true;
+      });
+      try {
+        const until = Date.now() + 120000;
+        let heartbeat = 0;
+        while (!stopped && Date.now() < until) {
+          const frames = read();
+          if (!frames) break;
+          for (const frame of frames) {
+            if (stopped) return;
+            await output.writeln(JSON.stringify(monitorFrame.parse(frame)));
+          }
+          if (Date.now() >= heartbeat) {
+            await output.writeln("");
+            heartbeat = Date.now() + 10000;
+          }
+          await sleep(250);
+        }
+      } finally {
+        listeners.delete(closeMonitor);
+      }
+    });
+  });
   const factory = createFactory();
   function endpoint<K extends Action>(action: K) {
     const contract: Endpoints[K] = endpoints[action];

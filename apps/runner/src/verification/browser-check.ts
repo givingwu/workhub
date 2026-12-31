@@ -1,3 +1,4 @@
+import { browserPreview } from "./browser-preview.ts";
 import type { BrowserAction } from "@workhub/agent/bots";
 import { chromium } from "@playwright/test";
 import { spawn } from "node:child_process";
@@ -104,9 +105,15 @@ try {
       errors.push("HTTP " + res.status());
   });
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 35000 });
+  const preview = browserPreview(page);
+  await preview.start();
   for (const a of actions) {
     step++;
-    if (a.click) await page.getByText(a.click, { exact: true }).click();
+    if (a.click) {
+      const target = page.getByText(a.click, { exact: true });
+      await preview.aim(target, step);
+      await target.click();
+    }
     if (a.visible)
       await page
         .getByText(a.visible, { exact: true })
@@ -121,8 +128,10 @@ try {
         a.first,
       );
     }
+    await preview.checkpoint(step, !!a.click);
     console.log("Browser step " + step + " passed");
   }
+  preview.stop();
   assert.equal(errors.length, 0);
 } catch (e) {
   failed = true;

@@ -140,8 +140,8 @@ export async function runSkill(
     );
     return text;
   }
-  if (execution.kind === "mcp")
-    return mcpCall(
+  if (execution.kind === "mcp") {
+    const output = await mcpCall(
       ports,
       state,
       step,
@@ -151,6 +151,10 @@ export async function runSkill(
       execution.arguments,
       signal,
     );
+    if (output !== null && !JSON.parse(output).isError)
+      ports.monitor?.skill(state.id, agent.name, "mcp", id);
+    return output;
+  }
   if (!isAllowedCommand(agent, execution.argv))
     throw Error("Skill command is outside the agent allowlist");
   if (
@@ -184,5 +188,6 @@ export async function runSkill(
     attempt.id,
   );
   if (r.error) throw Error("Skill command failed: " + r.reason);
+  if (r.code === 0) ports.monitor?.skill(state.id, agent.name, "command", id);
   return r.stdout;
 }

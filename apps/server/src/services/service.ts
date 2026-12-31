@@ -1,3 +1,4 @@
+import type { MonitorRequest } from "@workhub/contracts/browser";
 import { discover, pstackCatalog } from "@workhub/agent/bots";
 import { digest } from "@workhub/agent/workflow";
 import type { Action, Input } from "@workhub/contracts/api";
@@ -14,6 +15,7 @@ import { accounts, localProjects, openFolder, remember } from "./workspaces.ts";
 
 type RequestArgs =
   | { [K in Action]: [K, Input<K>, AbortSignal?] }[Action]
+  | ["monitor", MonitorRequest, AbortSignal?]
   | ["events", object, AbortSignal?];
 
 export function createDispatch(
@@ -43,7 +45,7 @@ export function createDispatch(
   }
   const equal = (a: unknown, b: unknown) => digest(a) === digest(b);
   async function dispatch(
-    action: Action | "events",
+    action: Action | "events" | "monitor",
     b: object,
     signal?: AbortSignal,
   ) {
@@ -144,6 +146,29 @@ export function createDispatch(
     if (action === "events") return { account };
     if (action !== "session")
       check("owner" in b && b.owner === digest(account), "AUTH");
+    if (action === "monitor") {
+      check(live && platform, "ACCESS");
+      const requested = await Promise.all(
+        [...new Set(b.ids)].map(async (id) => {
+          const run = live.get("run:" + id);
+          check(
+            run?.id === id && run.flowId && equal(run.account, account),
+            "ACCESS",
+          );
+          const issue = await platform.one(run.issue.repo, run.issue.number);
+          check(issue.url === run.issue.url, "ACCESS");
+          return { id, flowId: run.flowId, cursor: 0 };
+        }),
+      );
+      return () => {
+        if (!equal(account, engine.get("account"))) return null;
+        return requested.flatMap((item) => {
+          const frames = live.flow.monitor.since(item.flowId, item.cursor);
+          item.cursor = frames.at(-1)?.seq ?? item.cursor;
+          return frames.map((frame) => ({ ...frame, id: item.id }));
+        });
+      };
+    }
     if (action === "cloudModels") {
       if (demo) {
         check(!b.add && !b.remove, "CLOUD_CONFIG");

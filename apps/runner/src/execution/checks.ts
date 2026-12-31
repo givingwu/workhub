@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { extractScreenshot } from "../verification/screenshot.mts";
 
@@ -48,12 +49,26 @@ export async function runChecks(
         { argv: c.command },
         attempt.id,
       );
+      const label = c.id.slice(0, 90);
+      const browser =
+        c.command[0] === process.execPath &&
+        ["browser-check.ts", "component-check.mts"].some(
+          (name) =>
+            c.command[1] ===
+            fileURLToPath(new URL("../verification/" + name, import.meta.url)),
+        );
+      ports.monitor?.test(state.id, label, "RUN");
       const checkStarted = Date.now();
       const r = await ports.processes.run(state.id, c.command, {
         cwd: state.worktree!,
         signal: checkSignal,
         attemptId: attempt.id,
         timeoutMs: 300000,
+        onLine: (line) => ports.monitor?.line(state.id, label, line),
+        onPreview:
+          browser && ports.monitor
+            ? (line) => ports.monitor?.browser(state.id, label, line)
+            : undefined,
       });
       ports.journal.processArtifact(state, attempt, r.log);
       const { image, text } = extractScreenshot(r.stdout);
@@ -106,6 +121,14 @@ export async function runChecks(
         }
       }
       const reportFailed = reportRefs.some((r) => (r.failures || 0) > 0);
+      ports.monitor?.test(
+        state.id,
+        label,
+        (!r.error && !reportError && !reportFailed ? "PASS" : "FAIL") +
+          " · " +
+          (Date.now() - checkStarted) +
+          " ms",
+      );
       for (const criterionId of c.criterionIds)
         state.evidence.push({
           id: "evidence-" + randomUUID(),

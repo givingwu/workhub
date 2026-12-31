@@ -1,3 +1,4 @@
+import { browserPreview } from "./browser-preview.ts";
 import { chromium } from "@playwright/test";
 import { existsSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
@@ -89,6 +90,9 @@ export async function runBrowser(
             ),
         );
       await settle();
+      const preview = browserPreview(page, capture);
+      await preview.start();
+      let step = 0;
       let missing: string | undefined;
       for (const selector of test.clicks) {
         const target = page.locator("css=" + selector);
@@ -96,9 +100,12 @@ export async function runBrowser(
           missing = selector;
           break;
         }
+        await preview.aim(target, ++step);
         await target.click();
         await settle();
+        await preview.checkpoint(step, true);
       }
+      preview.stop();
       const actual: unknown[] = [];
       for (const { selector, property } of test.observe) {
         const all = page.locator("css=" + selector);
