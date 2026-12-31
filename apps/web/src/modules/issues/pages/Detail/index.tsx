@@ -292,7 +292,7 @@ export default function Detail({
               </button>
             )}
           </div>
-          {latest && (
+          {(latest || tab === "runs") && (
             <div className="room-links row justify-between flex-wrap border-b gap-x-4 pb-2">
               <nav className="flex flex-wrap gap-x-3 sm:gap-x-4 text-xs sm:text-[13px]">
                 {tabs.map(({ id, label }) => (

@@ -41,13 +41,14 @@ export default function FactoryRoom({
       ].map((task) => [task.bot, task]),
     ).values(),
   );
+  const patch = run.pending?.patch || (!run.diffUnavailable && run.diff);
   const decision = run.trace?.decisions.at(-1);
   return (
     <section className="factory-room">
       <div className="room-context">
         <h3>Goal</h3>
         <strong className="line-clamp-3">
-          {run.issue.body || run.issue.title}
+          {run.issue.body.split(/\n\s*\n/)[0].trim() || run.issue.title}
         </strong>
         <h3>Memory</h3>
         {memory.length ? (
@@ -199,22 +200,22 @@ export default function FactoryRoom({
               {t("执行记录", "Run details")} ↗
             </button>
           </section>
+          {patch && (
+            <section className="session-pane">
+              <h3>{t("代码变更", "Changes")}</h3>
+              <pre>{patch.slice(0, 600)} </pre>
+              <button onClick={() => open("changes")}>
+                <TeamIcon index={1} size={20} />
+                {t("查看变更", "View changes")} ↗
+              </button>
+            </section>
+          )}
           <section className="session-pane">
-            <h3>{t("代码变更", "Changes")}</h3>
-            <pre>
-              {(
-                run.pending?.patch ||
-                (!run.diffUnavailable && run.diff) ||
-                t("暂无可用差异", "No available diff")
-              ).slice(0, 600)}
-            </pre>
-            <button onClick={() => open("changes")}>
-              <TeamIcon index={1} size={20} />
-              {t("查看变更", "View changes")} ↗
-            </button>
-          </section>
-          <section className="session-pane">
-            <h3>{t("验收证据", "Evidence")}</h3>
+            <h3>
+              {run.report?.length
+                ? t("验收证据", "Evidence")
+                : t("验收条件", "Acceptance criteria")}
+            </h3>
             <p>
               {run.report
                 ?.map((row) => row.result + " · " + row.expected)

@@ -8,21 +8,28 @@ import TeamIcon from "../TeamIcon";
 import { decision, role } from "../../locales/factory";
 import IssueCard from "../IssueCard";
 
-const stages = [
-  "draft",
-  "ready",
-  "in-dev",
-  "in-test",
-  "in-verify",
-  "ready-release",
-  "done",
-];
+const stages = ["draft", "in-dev", "in-test", "ready-release", "done"];
 function traditionalStage(issue: Issue) {
-  const index = stages.findIndex((stage) =>
-    issue.labels?.some((tag) => tag.name === "status::" + stage),
-  );
-  if (index >= 0) return index;
-  return issue.closed ? 6 : 7;
+  if (issue.closed) return 4;
+  const label = issue.labels?.find((tag) =>
+    tag.name.startsWith("status::"),
+  )?.name;
+  switch (label) {
+    case "status::in-dev":
+    case "status::dev":
+      return 1;
+    case "status::in-test":
+    case "status::test":
+    case "status::in-verify":
+      return 2;
+    case "status::ready-release":
+    case "status::ready":
+      return 3;
+    case "status::done":
+      return 4;
+    default:
+      return 0;
+  }
 }
 function aiStage(issue: Issue, run?: State) {
   if (run?.status === "running") return role(run) >= 3 ? 2 : 1;
@@ -61,13 +68,10 @@ export default function IssueLanes({
   const labels = traditional
     ? [
         t("草稿", "Draft"),
-        t("待开发", "Ready"),
-        t("开发中", "In dev"),
-        t("测试中", "In test"),
-        t("验收中", "In verify"),
-        t("待发布", "Ready release"),
+        t("开发中", "Dev"),
+        t("测试中", "Test"),
+        t("待发布", "Ready"),
         t("完成", "Done"),
-        t("无状态标签", "Unlabeled"),
       ]
     : [
         t("待开始", "Planned"),
@@ -124,17 +128,17 @@ export default function IssueLanes({
                 ? (moves.get(key(i)) ?? traditionalStage(i))
                 : aiStage(i, states.get(key(i)))) === index,
           );
-          if (traditional && index === 7 && !items.length) return null;
+
           return (
             <section
               key={name}
               className="work-lane"
               data-warning={!traditional && index === 3}
               data-target={over === index}
-              data-unlabeled={traditional && index === 7}
+
               data-stage={index}
               onDragOver={(event) => {
-                if (drag && traditional && index < 7) {
+                if (drag && traditional) {
                   event.preventDefault();
                   setOver(index);
                   setPointer({ x: event.clientX, y: event.clientY });
@@ -149,7 +153,7 @@ export default function IssueLanes({
                   setOver(undefined);
               }}
               onDrop={(event) => {
-                if (!drag || index >= 7) return;
+                if (!drag || !traditional) return;
                 event.preventDefault();
                 move(drag, index);
                 setOver(undefined);
@@ -160,7 +164,7 @@ export default function IssueLanes({
                 {name}
                 <span className="hint">{items.length}</span>
               </h2>
-              {traditional && index < 7 && (
+              {traditional && (
                 <div className="hint mb-3">status::{stages[index]}</div>
               )}
               {items.map((issue) => {
@@ -240,8 +244,7 @@ export default function IssueLanes({
             <div>
               <dt>{provider}</dt>
               <dd className="text-info">
-                {stages[stage] ??
-                  (selected.closed ? t("已关闭", "Closed") : t("开放", "Open"))}
+                {traditional ? labels[stage] : labels[aiStage(selected, state)]}
               </dd>
             </div>
             <div>
@@ -290,11 +293,7 @@ export default function IssueLanes({
                 onChange={(e) => move(key(selected), Number(e.target.value))}
               >
                 {labels.map((s, k) => (
-                  <option
-                    key={s}
-                    value={k}
-                    disabled={k === 7 && traditionalStage(selected) !== 7}
-                  >
+                  <option key={s} value={k}>
                     {s}
                   </option>
                 ))}
