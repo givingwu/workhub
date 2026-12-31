@@ -2,11 +2,23 @@
 
 [English](README.md) · 简体中文
 
-Workhub 是一个以 Issue 为中心，由 FlowAgent 自主调度 Bots 的 AI 研发工作台。
+**Workhub 是一个以 Issue 为中心，由 FlowAgent 自主调度 Bots 的 AI 研发工作台。**
 
-一条 Issue 可以有多次运行。你给出目标、验收条件和授权范围，FlowAgent 根据已有证据决定下一步由谁调查、修复或复核。Runner 在隔离副本中执行任务。每次运行都有独立记录，可以回到原议题核对结果。
+用户只需要关心三件事。
 
-[中心思想与全局定义](docs/PRD-v0.4.md#全局定义) · [贡献与发布](CONTRIBUTING.md)
+- **我要解决什么问题？** Issue
+- **现在解决得怎么样了？** Run
+- **凭什么相信已经解决了？** Evidence
+
+## 五条核心原则
+
+1. **产品定位**　从已有 Issue 开始。同一条 Issue 可以有多次 Run，每次都保留独立的执行记录和验收结果。
+2. **用户心智**　打开 Issue 看目标，跟进 Run 看进度和阻塞，查看 Evidence 逐项核对结果。
+3. **自主决策**　FlowAgent 在授权范围内按需选择 Bots 和 Skills，根据最新证据调整 Workflow。每次选择都应能追溯到当时的依据。
+4. **自主验收**　Checks 负责验证，Evidence 负责证明。系统应自动生成并执行检查、收集证据，明确标出失败和未验证项。
+5. **保持简单**　默认无需编排工作流或配置检查。只有需要用户决策时才打断，并说明原因和下一步。
+
+[产品原则与全局定义](docs/PRD-v0.4.md#中心思想) · [贡献与发布](CONTRIBUTING.md)
 
 ![演示工作区中的议题看板](docs/images/board.png)
 
@@ -40,7 +52,8 @@ pnpm demo
 - 真实模式默认在 `~/.workhub` 保存 SQLite、议题快照、运行记录与每次独立的 Git 副本。可通过 WORKHUB_HOME 指定其他目录。解绑不会删除历史和副本。不要把数据目录加入版本库。
 - 新 Run 自动归档验收报告。按[截图采集说明](docs/runner.md#visual-acceptance-reports)配置可信检查后，验收页会展示改前和复测图。将 frontend-acceptance 生成的独立 HTML 放入数据目录下的 `reports/<Run ID>.html`（最大 32 MiB），刷新对应议题的「验收」页即可查看截图、筛选场景和复测记录。原有「执行证据」仍可下载。附件仅供本机查看，不参与验收判定或草稿发布。
 - [FlowAgent](packages/agent/src/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
-- 对支持的 JavaScript、TypeScript、React 和 Vue 项目，点击「授权并自动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。组件验收首次使用前运行 `pnpm exec playwright install chromium`。Workhub 在离线 Chromium 中挂载组件、点击控件并保存前后截图。先复现问题并验证原有行为，再调度修复。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
+- 对支持的 JavaScript、TypeScript、React 和 Vue 项目，点击「授权并自动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。组件验收首次使用前运行 `pnpm exec playwright install chromium`。Workhub 在离线 Chromium 中挂载组件、点击控件并保存前后截图。FlowAgent 按任务类型选择验证方式。新功能验证新增能力和旧用法，缺陷修复先复现问题，界面任务可测量尺寸和滚动位置。提取函数的重构需保留既有行为并验证新函数确实被调用，性能优化可比较同一输出所需的操作次数。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
+- 自动启动时若响应丢失，在原标签页刷新即可核对结果。浏览器只查询本次请求，找到后打开原 Run。若未创建 Run，需重新授权才能启动。
 - 同一议题最多一个活动 Run。验收通过后自动推送任务分支，创建或更新带公开验收清单的草稿，可能触发 CI。不会自动合并或关单。验收页可下载独立 HTML 报告。
 - 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。
 - [Runner 边界](docs/runner.md)描述未来 C 的接入位置。
