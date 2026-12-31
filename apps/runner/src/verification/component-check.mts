@@ -20,7 +20,18 @@ export const browserScenario = z
         z
           .object({
             selector,
-            property: z.enum(["count", "text", "checked", "value", "visible"]),
+            property: z.enum([
+              "count",
+              "text",
+              "checked",
+              "value",
+              "visible",
+              "height",
+              "width",
+              "scrollHeight",
+              "scrollTop",
+              "top",
+            ]),
           })
           .strict(),
       )
@@ -122,7 +133,17 @@ export async function runBrowser(
                   ? (await first.innerText()).trim()
                   : property === "checked"
                     ? await first.isChecked()
-                    : await first.inputValue(),
+                    : property === "value"
+                      ? await first.inputValue()
+                      : await first.evaluate(
+                          (element, key) =>
+                            Math.round(
+                              key === "scrollHeight" || key === "scrollTop"
+                                ? element[key]
+                                : element.getBoundingClientRect()[key],
+                            ),
+                          property,
+                        ),
         );
       }
       if (

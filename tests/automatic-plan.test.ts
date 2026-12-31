@@ -13,6 +13,7 @@ import { contracts } from "../packages/contracts/src/api/api.mts";
 
 const files = new Map([["src/math.js", "export const add=(a,b)=>a-b"]]);
 const example = (b: number) => ({
+  purpose: b === 0 ? "compatibility" : "target",
   criterion: "Add the number " + b,
   step: "Check sum with " + b,
   test: `import {add} from './src/math.js'; export default add(7,${b})`,
@@ -20,6 +21,8 @@ const example = (b: number) => ({
   mocks: [],
 });
 const plan = {
+  intent: "bug",
+  extraction: null,
   title: "Fix addition",
   scope: "Check sums",
   rehearsal: [{ path: "src/math.js", before: "a-b", after: "a+b" }],
@@ -249,4 +252,110 @@ test("TypeScript modules compile without reading project plugins or configuratio
   );
   assert.equal(result.actual, 7);
   assert.deepEqual(result.loaded, ["src/add.ts", "src/step.ts"]);
+});
+
+test("features require an unmet target and a passing compatibility case", async () => {
+  const feature = { ...plan, intent: "feature" };
+  assert.equal((await validateProposal(feature, files)).delivery.type, "feat");
+  await assert.rejects(
+    validateProposal(
+      {
+        ...feature,
+        cases: [example(2), { ...example(2), purpose: "compatibility" }],
+      },
+      files,
+    ),
+    /Compatibility/,
+  );
+  await assert.rejects(
+    validateProposal(
+      { ...feature, cases: [example(0), { ...example(0), purpose: "target" }] },
+      files,
+    ),
+    /unmet/,
+  );
+  await assert.rejects(
+    validateProposal({ ...feature, intent: "ui" }, files),
+    /browser/,
+  );
+  await assert.rejects(
+    validateProposal({ ...feature, intent: "research" }, files),
+  );
+});
+
+test("refactors preserve all behavior and must demonstrate a called helper", async () => {
+  const path = "src/math.js";
+  const base = new Map([[path, "export const add=(a,b)=>a+b"]]);
+  const extraction = { path, helper: "sum" };
+  const refactor = {
+    ...plan,
+    intent: "refactor",
+    extraction,
+    rehearsal: [
+      {
+        path,
+        before: "export const add=(a,b)=>a+b",
+        after: "const sum=(x,y)=>x+y;export const add=(a,b)=>sum(a,b)",
+      },
+    ],
+    cases: [{ ...example(2), purpose: "compatibility" }, example(0)],
+  };
+  const result = await validateProposal(refactor, base);
+  assert.equal(result.delivery.type, "refactor");
+  assert.equal(result.checks.at(-1)?.id, "structure");
+  await assert.rejects(
+    validateProposal({ ...refactor, extraction: null }, base),
+    /structural/,
+  );
+  await assert.rejects(
+    validateProposal(
+      { ...refactor, extraction: { path, helper: "unused" } },
+      base,
+    ),
+    /called helper/,
+  );
+  await assert.rejects(validateProposal(refactor, files), /unique literal/);
+});
+
+test("performance goals measure fewer operations with preserved outputs", async () => {
+  const source = new Map([
+    ["src/math.js", "export function calc(fn){return fn()+fn()}"],
+  ]);
+  const measure = {
+    ...example(2),
+    criterion: "Call the input function once",
+    step: "Count calls returning a constant",
+    test: "import {calc} from './src/math.js'; let operations=0; const output=calc(()=>{operations++;return 7}); export default {operations,output}",
+    expected: JSON.stringify({ operations: 1, output: 14 }),
+  };
+  const perf = {
+    ...plan,
+    intent: "performance",
+    rehearsal: [{ path: "src/math.js", before: "fn()+fn()", after: "2*fn()" }],
+    cases: [
+      measure,
+      {
+        ...example(0),
+        test: "import {calc} from './src/math.js'; export default calc(()=>5)",
+        expected: "10",
+      },
+    ],
+  };
+  assert.equal((await validateProposal(perf, source)).delivery.type, "perf");
+  await assert.rejects(
+    validateProposal(
+      {
+        ...perf,
+        cases: [
+          {
+            ...measure,
+            expected: JSON.stringify({ operations: 1, output: 16 }),
+          },
+          perf.cases[1],
+        ],
+      },
+      source,
+    ),
+    /unchanged/,
+  );
 });

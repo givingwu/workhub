@@ -62,7 +62,9 @@ type Preview = {
   branch: string;
   publishDraft?: boolean;
   autoFix?: boolean;
-  generated?: Pick<z.infer<typeof checkPlan>, "criteria" | "checks">;
+  generated?: Pick<z.infer<typeof checkPlan>, "criteria" | "checks"> & {
+    intent?: string;
+  };
   publication?: { files?: string[]; branch: string; previous?: string };
   notes?: string;
   lang?: string;
@@ -239,6 +241,7 @@ export function draft(p: Preview, root: string | null, browserRunner?: string) {
         : {}),
       ...(p.generated
         ? {
+            intent: p.generated.intent,
             regressions: checks.map((c) => ({
               id: c.id,
               scenario: c.command.at(-1),

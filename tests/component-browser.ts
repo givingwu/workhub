@@ -28,6 +28,7 @@ export async function verifyBrowserPlans() {
       clicks: ["button"],
       observe: [{ selector: "button", property: "text" as const }],
       expected: '["1"]',
+      purpose: "target",
       criterion: "Increment on click",
       step: "Click button",
     };
@@ -35,11 +36,14 @@ export async function verifyBrowserPlans() {
       ...example,
       clicks: [],
       expected: '["0"]',
+      purpose: "compatibility",
       criterion: "Initial count",
     };
     const file = new Map([[path, source]]);
     const plan = await validateProposal(
       {
+        intent: "bug",
+        extraction: null,
         title: "Fix increment",
         scope: "Browser execution remains unverified.",
         files: [path],
@@ -51,7 +55,7 @@ export async function verifyBrowserPlans() {
     );
     assert.equal(
       plan.scope,
-      `Chromium · ${key} · 2 component scenarios with screenshots · ${path}`,
+      `bug · Chromium · ${key} · 2 component scenarios with screenshots · ${path}`,
     );
     assert.ok(
       plan.checks.every((c) => c.kind === "e2e" && c.requireScreenshot),
@@ -60,6 +64,7 @@ export async function verifyBrowserPlans() {
       plan.checks[0].command.at(-1),
       JSON.stringify({
         ...example,
+        purpose: undefined,
         criterion: undefined,
         step: undefined,
         framework: key,
@@ -76,6 +81,46 @@ export async function verifyBrowserPlans() {
       "real click, broken baseline, passing control and in-memory repair verified",
     );
   }
+  const panel = "src/panel.js";
+  const layout = await validateProposal(
+    {
+      title: "Increase the panel height",
+      intent: "ui",
+      extraction: null,
+      files: [panel],
+      scope: "Layout",
+      rehearsal: [{ path: panel, before: "40px", after: "72px" }],
+      cases: [
+        {
+          purpose: "target",
+          criterion: "More vertical space",
+          step: "Measure the panel box",
+          test: "import './src/panel.js'",
+          clicks: [],
+          observe: [{ selector: "#app", property: "height" }],
+          expected: "[72]",
+        },
+        {
+          purpose: "compatibility",
+          criterion: "Width remains unchanged",
+          step: "Measure the panel width",
+          test: "import './src/panel.js'",
+          clicks: [],
+          observe: [{ selector: "#app", property: "width" }],
+          expected: "[180]",
+        },
+      ],
+    },
+    new Map([
+      [
+        panel,
+        "document.querySelector('#app').style.cssText='height:40px;width:180px'",
+      ],
+    ]),
+    "dom",
+  );
+  assert.equal(layout.delivery.type, "style");
+  assert.ok(layout.checks.every((check) => check.requireScreenshot));
   await assert.rejects(
     bundleComponent("import 'node:fs'", "dom", () => undefined),
     /Unavailable dependency/,

@@ -50,8 +50,8 @@ export const message = (code: string, t: T) =>
       "Unsupported source layout or size. No run was started.",
     ),
     PLAN_INVALID: t(
-      "未能生成可复现问题并覆盖原有行为的回归测试。请补充预期行为后重试。",
-      "Could not reproduce the issue with a passing control. Clarify expected behavior and try again.",
+      "无法同时验证任务目标和原有行为。请补充可观察的预期结果后重试。",
+      "Could not verify the requested change with a passing control. Clarify expected behavior and try again.",
     ),
     DRAFT_TITLE: t(
       "交付标题不符合 commitlint 规则。请检查类型、范围与简述后重新预览。",

@@ -165,8 +165,8 @@ export default function StartRunDrawer(props: StartRunProps) {
                   </h3>
                   <p className="text-sm text-muted">
                     {t(
-                      "FlowAgent 将分析议题和仓库，生成验收条件与隔离回归测试，先复现问题，再修复和独立复核。",
-                      "FlowAgent will inspect the issue and repository, generate isolated regression tests, reproduce the bug, then coordinate fixes and independent review.",
+                      "FlowAgent 将分析议题和仓库，生成验收条件与隔离回归测试，按任务类型验证改前行为、实现改动并独立复核。",
+                      "FlowAgent will inspect the issue and repository, generate isolated regression tests, verify the baseline for this task type, then coordinate implementation and independent review.",
                     )}
                   </p>
                   {(flowRuntime === "qoder" ||
