@@ -17,6 +17,8 @@
     "dev": "pnpm build && pnpm start",
     "demo": "node apps/server/src/index.mts --demo",
     "eval:agent": "node scripts/evals/run.ts",
+    "eval:coding": "node scripts/evals/coding/run.ts",
+    "eval:report": "node scripts/evals/coding/report.ts",
     "test": "vitest run && node --test tests/*.test.ts && node tests/router-generation.ts",
     "test:browser": "pnpm build && node tests/browser.ts && node tests/routes.ts && node tests/loading.ts && node tests/workspaces.ts && node tests/issue-reader.ts",
     "lint": "oxlint --deny-warnings .",
