@@ -12,6 +12,7 @@
     "./delivery": "./src/runtime/delivery.mts",
     "./digest": "./src/digest.mts",
     "./errors": "./src/errors.ts",
+    "./pstack": "./src/runtime/pstack.mts",
     "./project-scripts": "./src/runtime/project-scripts.mts",
     "./tools": "./src/runtime/tools.mts",
     "./verification": "./src/agent/verification.mts"
