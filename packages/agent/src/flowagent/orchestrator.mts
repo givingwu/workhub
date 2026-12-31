@@ -172,6 +172,7 @@ export function dispatchRequest(
     remaining,
     actions,
     candidates,
+    team: state.team,
     verdict,
     unmet: assessments
       .filter((a) => a.outcome !== "pass")
@@ -202,6 +203,7 @@ export function dispatchRequest(
     ...(baselineRequired
       ? ["Collect the baseline with check:verifier before changes."]
       : []),
+    "Compose this run's team from the authorized templates. Matching members are reused.",
     "After every implementation, recheck the snapshot. Reserve two assignments for recheck and independent review. Delegate passing repairs to the review Bot. On the final available assignment, have the reviewer assess the latest evidence and outstanding failures. Stop if blocked or unsafe.",
     ...(scoped
       ? [

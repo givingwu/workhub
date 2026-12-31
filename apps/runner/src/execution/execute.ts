@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { type RunState } from "@workhub/contracts";
 import { assess, outcome } from "@workhub/agent/verification";
 
+import { attachMember } from "./agent-policy.ts";
 import { runAiStep } from "./ai-step.ts";
 import { ensureApproval } from "../approval/approval.ts";
 import { runChecks } from "./checks.ts";
@@ -58,6 +59,7 @@ export async function executeRun(
       (a) => a.stepId === step.id && a.status === "waiting",
     );
     if (!attempt) {
+      const member = step.agentId ? attachMember(state, step) : undefined;
       attempt = {
         id: "attempt-" + randomUUID(),
         definition: structuredClone(step),
@@ -76,6 +78,15 @@ export async function executeRun(
         outputRefs: [],
       };
       state.attempts.push(attempt);
+      if (member)
+        ports.journal.event(
+          state,
+          step.id,
+          member.reused ? "bot.reused" : "bot.created",
+          member.id,
+          { ...member, assignment: step.title },
+          attempt.id,
+        );
       if (step.agentId)
         ports.journal.event(
           state,

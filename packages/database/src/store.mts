@@ -1,5 +1,5 @@
 import { plannedChecks } from "@workhub/contracts/acceptance";
-import type { Event, RunState } from "@workhub/contracts";
+import { terminals, type Event, type RunState } from "@workhub/contracts";
 import { digest } from "@workhub/contracts/digest";
 import {
   existsSync,
@@ -244,6 +244,24 @@ export class Storage {
       });
   }
   commit(state: RunState, event: Omit<Event, "runId" | "seq" | "at">) {
+    let release: Event | undefined;
+    if (
+      terminals.has(state.status) &&
+      state.team?.length &&
+      !state.events.some((e) => e.type === "team.released")
+    ) {
+      release = {
+        runId: state.id,
+        seq: (state.events.at(-1)?.seq ?? 0) + 1,
+        at: state.endedAt ?? new Date().toISOString(),
+        step: "workflow",
+        type: "team.released",
+        message: state.status,
+        payloadVersion: 1,
+        payload: { members: state.team.map((m) => m.id), reason: state.status },
+      };
+      state.events.push(release);
+    }
     const e: Event = {
       ...event,
       payloadVersion: 1,
@@ -252,9 +270,10 @@ export class Storage {
       at: new Date().toISOString(),
     };
     state.events.push(e);
-    state.revision++;
+    state.revision += release ? 2 : 1;
     this.transaction(() => {
       this.put(state);
+      if (release) this.committedEvents.push(release);
       this.committedEvents.push(e);
     });
     return e;

@@ -77,6 +77,7 @@ export function history(
       botVersion:
         workflow.agents?.find((a) => a.id === step.agentId)?.version ?? null,
       task: safe(c.directive || step.title),
+      memberId: matching[0]?.definition?.config.memberId as string | undefined,
       attemptIds: matching.map((a) => a.id),
     };
     assignments.push(assignment);
@@ -218,7 +219,7 @@ export function history(
         .filter(
           (l) =>
             l.attemptId === a.id &&
-            /^(step\.|check\.|tool\.called|skill\.(selected|loaded|document|cited)|path\.recorded|approval\.)/.test(
+            /^(bot\.|step\.|check\.|tool\.called|skill\.(selected|loaded|document|cited)|path\.recorded|approval\.)/.test(
               l.type,
             ),
         )
@@ -237,7 +238,13 @@ export function history(
         })),
     });
   }
-  return { decisions, assignments, attempts };
+  const team = state.team?.map((member) => ({
+    ...member,
+    responsibility: safe(member.responsibility),
+    released: !!state.endedAt,
+    releaseReason: state.endedAt ? state.status : undefined,
+  }));
+  return { decisions, assignments, attempts, team };
 }
 
 // Adapt dynamic dispatch IDs to the stable action labels used by the timeline.
