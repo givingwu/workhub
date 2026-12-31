@@ -40,13 +40,13 @@ pnpm demo
 
 放大运行窗口，打开 **Skills Activity**，点击计数可筛选自动加载、主动检索和有证据的实际使用。普通复选框和单选按钮在预览中可见。敏感控件或所在区域请标记 `data-private` 或 `data-sensitive`。
 
-打开[演示工作台](http://127.0.0.1:4318)，选择 GitHub，找到 payments-web #248「刷新后保留所选币种」。点击「启动运行」，预览后确认启动。等到写入请求出现，选择「批准一次」，再到「变更」里查看补丁。运行和报告使用模拟数据，重启后重置。
+打开[演示工作台](http://127.0.0.1:4318)，选择 GitHub，找到 payments-web #248「刷新后保留所选币种」。桌面和手机端都可以点击「启动运行」直接进入 Factory Map。等到写入请求出现，选择「批准一次」，再到「变更」里查看补丁。运行和报告使用模拟数据，重启后重置。
 
 在连接页选择「打开本地文件夹」，通过 Runner 所在机器的系统对话框选择目录（Linux 需要 Zenity）。Workhub 在本机保存目录路径，只读扫描当前目录和子目录的独立 Git 仓库，跳过隐藏目录、符号链接、node_modules、链接工作树和子模块。演示模式使用示例目录。远端议题和运行需要连接对应平台。
 
 在登录页直接选择最近使用的工作区，或点击侧栏底部账号切换账号和目录。旁边的齿轮打开设置，可在「运行记录」查看指标和历史。Workhub 复核本机 CLI 身份，不保存登录凭据。同一主机有多个账号时，先在 CLI 选中目标账号。设置支持跟随系统主题，FlowAgent 主调度可按账号选择 Codex 或 Claude Code。其他识别到的 CLI 仅展示安装状态。
 
-要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。GitHub Enterprise Server 可在连接页输入 HTTPS 实例域名，先用 `gh auth login --hostname <主机名>` 登录。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。预览要求 Git 已可通过 HTTPS 读取仓库，且主调度和所选 Bot 使用的 CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在新 Run 的预览里显示。
+要连接自己的仓库，先阅读[安全说明](SECURITY.md)。在已构建的目录运行 `pnpm start`，打开[本地工作台](http://127.0.0.1:4317)。选择 GitHub 或 GitLab 后，通过本机 gh 或 glab 检查当前身份。GitHub Enterprise Server 可在连接页输入 HTTPS 实例域名，先用 `gh auth login --hostname <主机名>` 登录。连接页优先显示本机 glab 已登录的实例。可选择 GitLab.com，或在 Self-managed GitLab 输入 HTTPS 地址或主机名。无需调整环境变量或重启服务。启动要求 Git 已可通过 HTTPS 读取仓库，且主调度和所选 Bot 使用的 CLI 已登录。在 Bots 中编辑各角色的名称和指令，保存后会在下一次运行中生效。
 
 ## 当前边界
 
@@ -54,7 +54,7 @@ pnpm demo
 - 真实模式默认在 `~/.workhub` 保存 SQLite、议题快照、运行记录与每次独立的 Git 副本。可通过 WORKHUB_HOME 指定其他目录。解绑不会删除历史和副本。不要把数据目录加入版本库。
 - 新 Run 自动归档验收报告。按[截图采集说明](docs/runner.md#visual-acceptance-reports)配置可信检查后，验收页会展示改前和复测图。将 frontend-acceptance 生成的独立 HTML 放入数据目录下的 `reports/<Run ID>.html`（最大 32 MiB），刷新对应议题的「验收」页即可查看截图、筛选场景和复测记录。原有「执行证据」仍可下载。附件仅供本机查看，不参与验收判定或草稿发布。
 - [FlowAgent](packages/agent/src/flowagent/orchestrator.mts) 直接分派 Bot。新 Run 不需要预设步骤。相关模块抽取自 [Flowtory 自主调度版](vendor/flowtory/ORIGIN.md)。旧版未结束的 Run 在升级后中断，待批授权失效。升级前请先处理旧任务并备份数据目录。
-- 对支持的 JavaScript、TypeScript、React 和 Vue 项目，点击「授权并自动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。组件验收首次使用前运行 `pnpm exec playwright install chromium`。Workhub 在离线 Chromium 中挂载组件、点击控件并保存前后截图。FlowAgent 按任务类型选择验证方式。新功能验证新增能力和旧用法，缺陷修复先复现问题，界面任务可测量尺寸和滚动位置。提取函数的重构需保留既有行为并验证新函数确实被调用，性能优化可比较同一输出所需的操作次数。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
+- 对支持的 JavaScript、TypeScript、React 和 Vue 项目，点击「启动运行」即可。FlowAgent 会将议题和源码快照交给已配置的模型，选择最多 6 个已有源文件，生成验收条件和隔离回归测试。组件验收首次使用前运行 `pnpm exec playwright install chromium`。Workhub 在离线 Chromium 中挂载组件、点击控件并保存前后截图。FlowAgent 按任务类型选择验证方式。新功能验证新增能力和旧用法，缺陷修复先复现问题，界面任务可测量尺寸和滚动位置。提取函数的重构需保留既有行为并验证新函数确实被调用，性能优化可比较同一输出所需的操作次数。每次改动后重新检查并独立复核。其他项目可[配置可信检查和交付范围](docs/runner.md#delivery)，本机命令可能执行仓库代码。
 - 自动启动时若响应丢失，在原标签页刷新即可核对结果。浏览器只查询本次请求，找到后打开原 Run。若未创建 Run，需重新授权才能启动。
 - 同一议题最多一个活动 Run。验收通过后自动推送任务分支，创建或更新带公开验收清单的草稿，可能触发 CI。不会自动合并或关单。验收页可下载独立 HTML 报告。
 - 真实运行保存到 ~/.workhub/flowtory。执行步骤、审批和当前验收结果可从议题的 Workflow Runs 查看。当前支持自定义三个内置角色，暂不开放多 Runtime 和 MCP 编辑。

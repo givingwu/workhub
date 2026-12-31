@@ -83,48 +83,52 @@ try {
   await verifyFactory(p);
   await click("刷新后保留所选币种");
   await shot("issue");
-  await click("启动运行");
+  assert.equal(await p.locator("dialog").count(), 0);
+  await click("编辑验收条件 · 3");
   await shot("start");
-  await p.locator("dialog summary").filter({ hasText: "FlowAgent" }).click();
+  await p
+    .locator("[data-launch] summary")
+    .filter({ hasText: "FlowAgent" })
+    .click();
   await p.getByText("可用角色 3/3", { exact: false }).waitFor();
   await shot("capabilities");
-  await p.locator("dialog summary").filter({ hasText: "FlowAgent" }).click();
+  await p
+    .locator("[data-launch] summary")
+    .filter({ hasText: "FlowAgent" })
+    .click();
+  await click("补充说明（可选）");
   const notes = p.getByPlaceholder("补充目标、约束或注意事项…");
-  const drawer = p.getByRole("dialog");
+  const launch = p.locator("[data-launch]");
   const criterion = (index: number) =>
-    drawer.getByLabel("验收条件 " + index, { exact: true });
-  const previewButton = drawer.getByRole("button", { name: "预览并确认" });
+    launch.getByLabel("验收条件 " + index, { exact: true });
+  const startButton = launch.getByRole("button", { name: "启动运行" });
   await click("添加条件");
-  assert.ok(await previewButton.isDisabled());
+  assert.ok(await startButton.isDisabled());
   await criterion(4).fill("保留自定义条件");
   await criterion(4).press("Enter");
   assert.ok(await criterion(5).evaluate((el) => el === document.activeElement));
-  await drawer.getByLabel("删除条件 5").click();
-  await drawer.getByLabel("删除条件 4").click();
+  await launch.getByLabel("删除条件 5").click();
+  await launch.getByLabel("删除条件 4").click();
   assert.equal(await criterion(3).inputValue(), "购物车商品与数量保持不变");
-  assert.equal(await drawer.locator("select").count(), 0);
+  assert.equal(await launch.locator("select").count(), 0);
   await notes.fill("保留本次说明");
   await p.route(
     "**/api/preview",
     (r) => r.fulfill({ json: { error: "CODEX_LOGIN" }, status: 400 }),
     { times: 1 },
   );
-  await click("预览并确认");
+  await click("启动运行");
   await p.getByRole("alert").filter({ hasText: "codex login" }).waitFor();
   assert.equal(await notes.inputValue(), "保留本次说明");
   await shot("login-required");
   assert.equal(previews, 1, "preview error must not replay a mutation");
-  await click("预览并确认");
-  await p.getByText("按验收结果动态分派").waitFor();
-  await shot("preview");
-  assert.equal(previews, 2, "only explicit retry sends another preview");
-
-  await drawer.getByRole("button", { name: "返回", exact: true }).click();
-  assert.equal(await notes.inputValue(), "保留本次说明");
-  assert.equal(await criterion(1).inputValue(), "刷新后保留所选币种");
-  await previewButton.click();
   const updates = await p.evaluate(() => window.runUpdates);
-  await click("确认并启动");
+  await startButton.press("Enter");
+  await p.waitForURL(/tab=map/);
+  await p.locator(".factory-room").waitFor();
+  await shot("direct-map");
+  assert.equal(previews, 2);
+  await p.getByRole("button", { name: "查看决策" }).click();
   await p.getByText("批准一次").waitFor();
   await p.getByText("待审批补丁", { exact: true }).waitFor();
   const firstFile = p.locator("[data-file]").first();
@@ -170,7 +174,7 @@ try {
   await shot("local-only");
   await click("返回");
   await click("统一退款金额精度");
-  await p.getByText("Workflow Runs · 0").waitFor();
+  await p.getByText(/暂无运行/).waitFor();
   await click("返回");
   await p.setViewportSize({ width: 1024, height: 768 });
   await click("列表");
@@ -243,10 +247,16 @@ try {
   );
   await p.keyboard.press("Enter");
   await p.getByText("Workflow Runs · 1").waitFor();
-  await click("Run again");
-  await p.locator("dialog summary").filter({ hasText: "FlowAgent" }).click();
-  await p.locator("dialog").getByText("Reader", { exact: true }).waitFor();
-  await shot("english-drawer");
+  await p.getByRole("button", { name: "Run again" }).waitFor();
+  await p
+    .locator("[data-launch] summary")
+    .filter({ hasText: "FlowAgent" })
+    .click();
+  await p
+    .locator("[data-launch]")
+    .getByText("Reader", { exact: true })
+    .waitFor();
+  await shot("english-launch");
   await p.keyboard.press("Escape");
   await p.locator("dialog").waitFor({ state: "detached" });
   await click("Back");
@@ -254,8 +264,9 @@ try {
   await p.getByText("避免支付重试重复扣款").waitFor();
   await shot("queue");
   await verifyDeliveryStates(p, shot);
-  await verifyDraftPreview(p, shot);
   assert.deepEqual(errors, []);
+  await verifyDraftPreview(p, shot);
+  assert.deepEqual(errors, [new URL("/api/start", p.url()).href]);
 } finally {
   server.kill();
   await browser.close();

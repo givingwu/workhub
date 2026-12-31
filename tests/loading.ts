@@ -167,18 +167,22 @@ try {
   await p.unroute("**/api/issue");
   await button("重新加载").click();
   await p.getByRole("heading", { name: "刷新后保留所选币种" }).waitFor();
+  await p.goto("about:blank");
   await fail("capabilities");
   await p.goto(origin + "/#/issues/248?repo=sample%2Fpayments-web&start=1");
-  await p.locator("dialog summary").filter({ hasText: "FlowAgent" }).click();
-  await p.locator("dialog [role=alert]").waitFor();
+  await p
+    .locator("[data-launch] summary")
+    .filter({ hasText: "FlowAgent" })
+    .click();
+  await p.locator("[data-launch] [role=alert]").waitFor();
   await shot("drawer-error");
   const cap = await hold("capabilities");
   await button("重试").click();
-  await p.locator("dialog [data-skeleton=panel]").waitFor();
+  await p.locator("[data-launch] [data-skeleton=panel]").waitFor();
   await shot("drawer");
   cap();
   await p
-    .locator("dialog")
+    .locator("[data-launch]")
     .getByText("Research Bot", { exact: true })
     .waitFor();
   await p.keyboard.press("Escape");

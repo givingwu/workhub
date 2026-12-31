@@ -7,12 +7,11 @@ import {
 } from "@/models/Workspace.model";
 import { useStartRecovery } from "./recovery.hook";
 import { runMetrics } from "@/services/RunMetrics.service";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MAX_CRITERIA } from "../../models/Criterion.model";
 
 export type StartRunProps = {
   openedAt: number;
-  legacyRetry?: boolean;
   localOnly?: boolean;
   owner: string;
   additionalBotIds?: string[];
@@ -20,7 +19,8 @@ export type StartRunProps = {
   issue: Issue;
   t: T;
   api: Api;
-  close: () => void;
+  repeat: boolean;
+  disabled: boolean;
   created: (r: Run) => void;
   demo: boolean;
 };
@@ -37,12 +37,21 @@ export function useStartRun({
 }: StartRunProps) {
   const automatic = !demo && !localOnly && !configured?.length;
   const recovery = useStartRecovery({ owner, issue, api, created });
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const recorded = useRef(false);
+  const opened = useRef(false);
   function started(run: Run) {
-    if (!recorded.current && (automatic || run.id === preview?.id)) {
+    if (!recorded.current) {
       runMetrics(owner, demo).record(performance.now() - openedAt);
       recorded.current = true;
     }
+    if (!mounted.current) return;
     if (automatic) recovery.clear();
     created(run);
   }
@@ -58,25 +67,30 @@ export function useStartRun({
       .map((text, id) => ({ id, text }));
   });
   const [notes, setNotes] = useState("");
-  const [preview, setPreview] = useState<Preview>();
+  const [pending, setPending] = useState<Preview>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [unknown, setUnknown] = useState(false);
+
   const values = criteria.map((item) => item.text.trim());
   const invalid =
     !automatic && values.some((value) => !value || value.length > 1000);
   const inFlight = useRef(false);
   async function submit() {
-    if (busy || inFlight.current || (!preview && invalid)) return;
+    if (busy || inFlight.current || (!pending && invalid)) return;
     if (recovery.recovering) {
       if (recovery.missing) recovery.clear();
       else await recovery.check();
       return;
     }
     inFlight.current = true;
+    if (!opened.current) {
+      runMetrics(owner, demo).record();
+      opened.current = true;
+    }
     setBusy(true);
     setError("");
     const target = { repo: issue.repo, number: issue.number };
+    let preview = pending;
     try {
       if (automatic) {
         started(
@@ -90,27 +104,26 @@ export function useStartRun({
         );
         return;
       }
-      if (!preview)
-        setPreview(
-          await api.preview({
-            ...target,
-            lang: t("zh", "en") === "en" ? "en" : "zh",
-            criteria: values,
-            notes,
-            publishDraft: !demo && !localOnly,
-            autoFix: !demo && !localOnly,
-          }),
-        );
-      else if (unknown) {
+      if (pending) {
         const result = await api.issue(target, true);
-        const run = result.history.find((run) => run.id === preview.id);
+        const run = result.history.find((run) => run.id === pending.id);
         if (run) started(run);
         else {
-          setUnknown(false);
+          setPending(undefined);
           setError("STALE");
-          setPreview(undefined);
         }
-      } else started(await api.start({ ...target, id: preview.id }));
+        return;
+      }
+      preview = await api.preview({
+        ...target,
+        lang: t("zh", "en") === "en" ? "en" : "zh",
+        criteria: values,
+        notes,
+        publishDraft: !demo && !localOnly,
+        autoFix: !demo && !localOnly,
+      });
+      if (!mounted.current) return;
+      started(await api.start({ ...target, id: preview.id }));
     } catch (e) {
       const code = (e as Error).message;
       if (automatic) {
@@ -134,8 +147,8 @@ export function useStartRun({
           code,
         )
       )
-        setUnknown(true);
-      else if (preview) setPreview(undefined);
+        setPending(preview);
+      else if (preview) setPending(undefined);
       setError(code);
     } finally {
       inFlight.current = false;
@@ -148,12 +161,10 @@ export function useStartRun({
     setCriteria,
     notes,
     setNotes,
-    preview,
-    setPreview,
+    pending,
     busy: busy || recovery.checking,
     recovery,
     error,
-    unknown,
     invalid,
     submit,
   };

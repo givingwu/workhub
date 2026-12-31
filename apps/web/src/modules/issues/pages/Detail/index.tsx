@@ -10,15 +10,15 @@ import {
 } from "@/models/Workspace.model";
 import { issueOptions } from "@/services/Workspace.service";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Download, ExternalLink, Play } from "lucide-react";
+import { ArrowLeft, Download, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import DraftDelivery from "../../components/DraftDelivery";
 import IssueBody from "../../components/IssueBody";
 import IssueStatus from "../../components/IssueStatus";
 import RunChanges from "../../components/RunChanges";
 import RunReport from "../../components/RunReport";
-import { startKey } from "../../components/StartRunDrawer/recovery.hook";
-import StartRunDrawer from "../../components/StartRunDrawer";
+import { startKey } from "../../components/IssueLaunch/recovery.hook";
+import IssueLaunch from "../../components/IssueLaunch";
 import { isDelivering } from "../../utils/delivery.util";
 
 import EvidenceDesk from "../../components/EvidenceDesk";
@@ -117,8 +117,30 @@ export default function Detail({
     selectedRun?.status === "interrupted" &&
     !selectedRun.acceptancePlan &&
     !selectedRun.visualReportVersion;
-  const rerun = () => go({ start: "1" });
+  const showOverview = tab === "overview" || !latest;
+  const launch = (run: Run) => {
+    go({ run: run.id, tab: "map", start: "" }, true);
+    changed();
+    void refetch();
+  };
   const issue = data?.issue;
+  const launchPanel = data &&
+    issue &&
+    ((!active(latest) && !issue.closed) ||
+      sessionStorage.getItem(startKey(owner, issue.url))) && (
+      <IssueLaunch
+        openedAt={openedAt}
+        key={owner + issue.url}
+        owner={owner}
+        additionalBotIds={data.additionalBotIds}
+        localOnly={legacyRetry || data.localBrowser}
+        configured={legacyRetry ? selectedRun?.criteria : data.suggested}
+        {...{ issue, t, api, demo }}
+        disabled={busy || !!loadError || issue.closed || active(latest)}
+        repeat={!!latest}
+        created={launch}
+      />
+    );
   return (
     <>
       {!issue && (
@@ -217,9 +239,16 @@ export default function Detail({
                   </span>
                   <button
                     className="primary"
-                    onClick={() => go({ tab: "acceptance", run: room.id })}
+                    onClick={() =>
+                      go({
+                        tab: room.pending ? "runs" : "acceptance",
+                        run: room.id,
+                      })
+                    }
                   >
-                    {t("查看证据", "View evidence")}
+                    {room.pending
+                      ? t("查看决策", "Review decision")
+                      : t("查看证据", "View evidence")}
                   </button>
                 </>
               ) : (
@@ -254,101 +283,97 @@ export default function Detail({
               <ExternalLink />
               {t("原始议题", "Source")}
             </a>
-            {active(latest) ? (
-              <button className="primary" onClick={() => open(latest!)}>
+            {active(latest) && latest && (
+              <button
+                className="primary"
+                onClick={() => go({ tab: "map", run: latest.id })}
+              >
                 {t("查看运行", "View run")}
               </button>
-            ) : (
-              !issue.closed && (
-                <button className="primary" disabled={busy} onClick={rerun}>
-                  <Play />
-                  {latest
-                    ? t("再次运行", "Run again")
-                    : t("启动运行", "Start run")}
-                </button>
-              )
             )}
           </div>
-          <div className="room-links row justify-between flex-wrap border-b gap-x-4 pb-2">
-            <nav className="flex flex-wrap gap-x-3 sm:gap-x-4 text-xs sm:text-[13px]">
-              {tabs.map(({ id, label }) => (
-                <button
-                  key={id}
-                  aria-current={tab === id ? "page" : undefined}
-                  className={
-                    "sm:px-1 py-2 border-b-2 font-medium " +
-                    (tab === id
-                      ? "border-ink"
-                      : "border-transparent text-muted hover:text-ink")
-                  }
-                  onClick={() =>
-                    go({
-                      tab: id,
-                      run:
-                        id === "overview" || id === "runs"
-                          ? ""
-                          : (selectedRun?.id ?? ""),
-                    })
-                  }
-                >
-                  {id === "runs" ? (
-                    <>
-                      <span className="sm:hidden">
-                        {t("运行", "Runs")} · {data.history.length}
-                      </span>
-                      <span className="hidden sm:inline">{label}</span>
-                    </>
-                  ) : (
-                    label
-                  )}
-                </button>
-              ))}
-            </nav>
-            {selectedRun &&
-              ["map", "changes", "delivery", "acceptance"].includes(tab) && (
-                <div className="row flex-wrap max-w-full">
-                  <select
-                    aria-label="Run"
-                    className="max-w-full text-xs font-mono bg-wash shadow-none rounded-md"
-                    value={selectedRun.id}
-                    onChange={(e) => go({ run: e.target.value })}
+          {latest && (
+            <div className="room-links row justify-between flex-wrap border-b gap-x-4 pb-2">
+              <nav className="flex flex-wrap gap-x-3 sm:gap-x-4 text-xs sm:text-[13px]">
+                {tabs.map(({ id, label }) => (
+                  <button
+                    key={id}
+                    aria-current={tab === id ? "page" : undefined}
+                    className={
+                      "sm:px-1 py-2 border-b-2 font-medium " +
+                      (tab === id
+                        ? "border-ink"
+                        : "border-transparent text-muted hover:text-ink")
+                    }
+                    onClick={() =>
+                      go({
+                        tab: id,
+                        run:
+                          id === "overview" || id === "runs"
+                            ? ""
+                            : (selectedRun?.id ?? ""),
+                      })
+                    }
                   >
-                    {data.history.map((v, i) => (
-                      <option key={v.id} value={v.id}>
-                        Run #{data.history.length - i} · {v.id.slice(0, 8)} ·{" "}
-                        {new Date(v.started).toLocaleString(
-                          t("zh-CN", "en-GB"),
-                          {
-                            month: "2-digit",
-                            day: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                            hour12: false,
-                          },
-                        )}
-                      </option>
-                    ))}
-                  </select>
-                  {tab === "changes" && selectedRun.diff && (
-                    <>
-                      <a
-                        className="btn ml-2"
-                        download={selectedRun.id + ".diff"}
-                        href={
-                          "data:text/plain;charset=utf-8," +
-                          encodeURIComponent(selectedRun.diff)
-                        }
-                      >
-                        <Download />
-                        Diff
-                      </a>
-                    </>
-                  )}
-                </div>
-              )}
-          </div>
-          {tab === "overview" ? (
-            <div className="grid lg:grid-cols-[2fr_1fr] gap-5">
+                    {id === "runs" ? (
+                      <>
+                        <span className="sm:hidden">
+                          {t("运行", "Runs")} · {data.history.length}
+                        </span>
+                        <span className="hidden sm:inline">{label}</span>
+                      </>
+                    ) : (
+                      label
+                    )}
+                  </button>
+                ))}
+              </nav>
+              {selectedRun &&
+                ["map", "changes", "delivery", "acceptance"].includes(tab) && (
+                  <div className="row flex-wrap max-w-full">
+                    <select
+                      aria-label="Run"
+                      className="max-w-full text-xs font-mono bg-wash shadow-none rounded-md"
+                      value={selectedRun.id}
+                      onChange={(e) => go({ run: e.target.value })}
+                    >
+                      {data.history.map((v, i) => (
+                        <option key={v.id} value={v.id}>
+                          Run #{data.history.length - i} · {v.id.slice(0, 8)} ·{" "}
+                          {new Date(v.started).toLocaleString(
+                            t("zh-CN", "en-GB"),
+                            {
+                              month: "2-digit",
+                              day: "2-digit",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                              hour12: false,
+                            },
+                          )}
+                        </option>
+                      ))}
+                    </select>
+                    {tab === "changes" && selectedRun.diff && (
+                      <>
+                        <a
+                          className="btn ml-2"
+                          download={selectedRun.id + ".diff"}
+                          href={
+                            "data:text/plain;charset=utf-8," +
+                            encodeURIComponent(selectedRun.diff)
+                          }
+                        >
+                          <Download />
+                          Diff
+                        </a>
+                      </>
+                    )}
+                  </div>
+                )}
+            </div>
+          )}
+          {showOverview ? (
+            <div className="issue-overview">
               <section className="panel">
                 <IssueBody
                   heading={t("议题原文", "Description")}
@@ -356,28 +381,19 @@ export default function Detail({
                   t={t}
                 />
               </section>
-              <aside className="panel">
-                <h2>{t("议题信息", "Issue details")}</h2>
-                <p>{key(issue)}</p>
-                <p>{issue.users.join(", ") || "—"}</p>
-                <p>{status(latest, t)}</p>
+              <aside className="min-w-0 space-y-3">
+                <p className="hint wrap-anywhere">
+                  {key(issue)} · {issue.users.join(", ") || "—"} ·{" "}
+                  {status(latest, t)}
+                </p>
                 {latest && (
                   <button className="btn" onClick={() => open(latest)}>
                     {t("最近运行", "Latest run")} · {latest.id.slice(0, 8)}
                   </button>
                 )}
+                {launchPanel}
               </aside>
             </div>
-          ) : !data.history.length ? (
-            <section className="panel">
-              <h2>{t("暂无运行", "No runs yet")}</h2>
-              <p>
-                {t(
-                  "启动后，FlowAgent 的任务分派和验收证据会出现在这里。",
-                  "Start a run to see FlowAgent assignments and evidence.",
-                )}
-              </p>
-            </section>
           ) : tab === "runs" && !id ? (
             <div className="panel">
               {data.history.map((v) => (
@@ -439,37 +455,15 @@ export default function Detail({
                 <RunReport
                   owner={owner}
                   run={selectedRun}
-                  retry={
-                    legacyRetry && !active(latest) && !issue.closed && !busy
-                      ? rerun
-                      : undefined
-                  }
                   t={t}
                   key={selectedRun.id}
                 />
               )}
+              {legacyRetry && launchPanel}
             </section>
           ) : (
             <RunDetails {...{ selectedRun, t, go, busy, acting, act, demo }} />
           )}
-          {q.has("start") &&
-            ((!active(latest) && !issue.closed) ||
-              sessionStorage.getItem(startKey(owner, issue.url))) && (
-              <StartRunDrawer
-                openedAt={openedAt}
-                key={owner + issue.url}
-                owner={owner}
-                additionalBotIds={data.additionalBotIds}
-                localOnly={legacyRetry || data.localBrowser}
-                legacyRetry={legacyRetry}
-                configured={
-                  legacyRetry ? selectedRun?.criteria : data.suggested
-                }
-                {...{ issue, t, api, demo }}
-                close={() => go({ start: "" }, true)}
-                created={open}
-              />
-            )}
         </>
       )}
     </>

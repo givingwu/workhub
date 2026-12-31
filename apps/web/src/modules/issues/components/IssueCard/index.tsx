@@ -60,7 +60,7 @@ export default function IssueCard({
       repo: issue.repo,
       view: queue ? "attention" : undefined,
       run: action && laneIndex !== 2 ? runState?.id : undefined,
-      start: action && laneIndex === 2 ? "1" : undefined,
+      start: undefined,
       tab:
         action && runState && laneIndex !== 2
           ? queue && runState.status === "review"
@@ -83,7 +83,7 @@ export default function IssueCard({
         ? labels.evidence
         : labels.inspect,
     labels.viewRun,
-    runState ? labels.rerun : labels.start,
+    labels.viewIssue,
     runState ? labels.results : labels.viewIssue,
   ][laneIndex];
   const hasFailed = ["failed", "interrupted", "rejected"].includes(

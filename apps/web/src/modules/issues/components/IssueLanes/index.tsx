@@ -88,7 +88,7 @@ export default function IssueLanes({
       issue: String(selected.number),
       repo: selected.repo,
       from: repo || "*",
-      tab: "map",
+      tab: state ? "map" : "overview",
       run: state?.id || "",
     });
   }
@@ -302,7 +302,9 @@ export default function IssueLanes({
             </label>
           )}
           <button className="primary" onClick={open}>
-            {t("打开执行工作间", "Open Factory Map")}
+            {state
+              ? t("打开执行工作间", "Open Factory Map")
+              : t("查看议题", "View issue")}
             <ArrowUpRight />
           </button>
         </div>

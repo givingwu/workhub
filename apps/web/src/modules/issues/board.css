@@ -52,3 +52,27 @@
     transform: rotate(-1deg);
   }
 }
+.issue-overview {
+  width: min(100%, 820px);
+  margin-inline: auto;
+  padding: clamp(16px, 2vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+}
+.issue-overview > .panel {
+  padding: 0;
+  margin-bottom: 20px;
+  border: none;
+  box-shadow: none;
+}
+.issue-overview [data-launch] summary {
+  min-height: 36px;
+  align-content: center;
+}
+@media (max-width: 640px) {
+  .issue-overview {
+    border: 0;
+    padding: 0;
+  }
+}
