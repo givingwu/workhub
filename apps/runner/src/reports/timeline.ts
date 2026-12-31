@@ -66,7 +66,7 @@ export function publicState(state: RunState): Timeline {
     >;
     const cycle: number = reactCycles.length + 1;
     const label =
-      action === "check:verifier"
+      action === "check:verifier" || action === "check:supplement"
         ? "verify"
         : workflow.agents?.find((a) => a.id === bot)?.role;
     const gate = state.approvals?.findLast((a) => a.stepId === target);

@@ -359,3 +359,39 @@ test("performance goals measure fewer operations with preserved outputs", async 
     /unchanged/,
   );
 });
+
+test("documentation plans exercise the real README and cannot authorize source edits", async () => {
+  const input = new Map(files);
+  input.set("README.md", "# Guide");
+  const docs = {
+    ...plan,
+    intent: "docs",
+    files: ["README.md"],
+    rehearsal: [
+      { path: "README.md", before: "# Guide", after: "# Guide\nUse add(a,b)" },
+    ],
+    cases: [
+      {
+        ...example(2),
+        criterion: "Document addition",
+        test: "import text from './README.md'; export default text.includes('add(a,b)')",
+        expected: "true",
+      },
+      {
+        ...example(0),
+        criterion: "Keep heading",
+        test: "import text from './README.md'; export default text.startsWith('# Guide')",
+        expected: "true",
+      },
+    ],
+  };
+  assert.equal((await validateProposal(docs, input)).delivery.type, "docs");
+  await assert.rejects(
+    validateProposal({ ...docs, files: ["README.md", "src/math.js"] }, input),
+    /README/,
+  );
+  await assert.rejects(
+    validateProposal({ ...docs, intent: "bug" }, input),
+    /README/,
+  );
+});

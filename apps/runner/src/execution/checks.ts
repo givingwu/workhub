@@ -1,3 +1,7 @@
+import {
+  observationChecks,
+  proposeObservation,
+} from "../verification/supplement.mts";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { extractScreenshot } from "../verification/screenshot.mts";
@@ -23,10 +27,27 @@ export async function runChecks(
   const criteria = plannedChecks(state.input).filter(
     (c) => !selected || c.criterionIds.some((id) => selected.has(id)),
   );
+  if (step.config.supplement === true) {
+    const observation = await proposeObservation(state, step.title, signal);
+    signal.throwIfAborted();
+    (state.supplements ??= []).push(observation);
+    ports.journal.event(
+      state,
+      step.id,
+      "evidence.supplement",
+      observation.criterionId,
+      { base: state.baseCommit, snapshot: before },
+      attempt.id,
+    );
+  }
+  const supplements = observationChecks(state);
+  if (supplements.some((extra) => criteria.some((c) => c.id === extra.id)))
+    throw Error("Observation conflicts with a frozen check");
   const concurrency =
     step.config.parallel === true
       ? Math.min(Number(step.config.concurrency || 4), 8)
       : 1;
+  criteria.push(...supplements);
   let cursor = 0;
   let technicalError: string | null = null;
   const stopped = new AbortController();
@@ -35,7 +56,9 @@ export async function runChecks(
     while (cursor < criteria.length && !checkSignal.aborted) {
       const c = criteria[cursor++];
       if (signal.aborted) throw Error("Cancelled");
+      const extra = supplements.find((item) => item === c);
       if (
+        !extra &&
         !state.input.checks.some(
           (check) => digest(check.command) === digest(c.command),
         )
@@ -72,7 +95,14 @@ export async function runChecks(
       });
       ports.journal.processArtifact(state, attempt, r.log);
       const { image, text } = extractScreenshot(r.stdout);
-      r.stdout = text;
+      r.stdout = extra
+        ? "Baseline " +
+          state.baseCommit +
+          ": " +
+          extra.baseline +
+          "\nCurrent: " +
+          text
+        : text;
       const screenshot = image
         ? ports.journal.artifact(state, attempt, "screenshot", image).id
         : undefined;

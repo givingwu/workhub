@@ -13,6 +13,19 @@ export const safe = (text: unknown, max = 1800) =>
     )
     .replace(/(?:glpat-|gh[pousr]_|github_pat_|sk-)[\w-]{10,}/g, "[redacted]")
     .slice(0, max);
+// Keep both observations visible even when the loader inventory fills the excerpt.
+export function evidenceExcerpt(output: string, limit: number) {
+  if (typeof output !== "string") return "";
+  const boundary = output.indexOf("\nCurrent: ");
+  if (boundary < 0 || !output.startsWith("Baseline ") || output.length <= limit)
+    return safe(output, limit);
+  const size = Math.floor((limit - 3) / 2);
+  return (
+    safe(output.slice(0, boundary), size) +
+    " …\n" +
+    safe(output.slice(boundary + 1), size)
+  );
+}
 export function history(
   state: Timeline,
   logs: Event[] = [],
@@ -97,7 +110,10 @@ export function history(
         exitCode: e.exitCode,
         artifactIds: e.artifactIds,
         at: e.collectedAt,
-        output: safe(e.output, 600),
+        output: evidenceExcerpt(
+          e.output,
+          e.checkId?.startsWith(state.id + "-supplement-") ? 4800 : 600,
+        ),
       }));
     const artifacts = (state.artifacts ?? []).filter(
       (f) =>
@@ -219,7 +235,7 @@ export function history(
         .filter(
           (l) =>
             l.attemptId === a.id &&
-            /^(bot\.|step\.|check\.|tool\.called|skill\.(selected|loaded|document|cited)|path\.recorded|approval\.)/.test(
+            /^(bot\.|evidence\.(supplement|gap)|step\.|check\.|tool\.called|skill\.(selected|loaded|document|cited)|path\.recorded|approval\.)/.test(
               l.type,
             ),
         )

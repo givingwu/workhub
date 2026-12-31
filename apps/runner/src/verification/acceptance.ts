@@ -1,5 +1,5 @@
 import type { RunExecutor } from "../execution/engine.mts";
-import { safe } from "../reports/history.ts";
+import { evidenceExcerpt, safe } from "../reports/history.ts";
 import { check } from "@workhub/contracts/errors";
 import { digest } from "@workhub/agent/workflow";
 import { configuration } from "./plan.ts";
@@ -69,7 +69,7 @@ export function reportFor(r: ReportInput, s: RunView) {
           before: firstWrite >= 0 && index >= 0 && index < firstWrite,
           passed: e.passed,
           exit: e.exitCode ?? null,
-          output: clean(e.output),
+          output: clean(evidenceExcerpt(e.output, 2500)),
           at: e.collectedAt ?? "",
           artifacts: e.artifactIds ?? [],
           current:

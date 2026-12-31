@@ -1,9 +1,17 @@
+import { resolve } from "node:path";
+import { fixture } from "./fixtures/engine.ts";
+import type { RunState } from "../packages/contracts/src/agent/contracts.mts";
+import {
+  observationChecks,
+  proposeObservation,
+} from "../apps/runner/src/verification/supplement.mts";
 import assert from "node:assert/strict";
 import { runBrowser } from "../apps/runner/src/verification/component-check.mts";
 import { bundleComponent } from "../apps/runner/src/verification/component-bundle.mts";
 import { validateProposal } from "../apps/runner/src/verification/automatic-plan.mts";
 
 export async function verifyBrowserPlans() {
+  await verifySupplement();
   const fixtures = {
     react: {
       path: "src/Counter.tsx",
@@ -131,3 +139,56 @@ export async function verifyBrowserPlans() {
   );
 }
 if (import.meta.main) await verifyBrowserPlans();
+
+async function verifySupplement() {
+  let cleanup: (() => Promise<void>) | undefined;
+  try {
+    const t = {
+      after(fn: () => Promise<void>) {
+        cleanup = fn;
+      },
+    };
+
+    const runner = resolve("apps/runner/src/verification/component-check.mts");
+    const f = await fixture(t, false, false, false, {
+      spec: "Increment",
+      source:
+        "export function mount(){const b=document.createElement('button');b.textContent='0';b.onclick=()=>b.textContent='-1';document.querySelector('#app').append(b)}",
+      command: [process.execPath, runner, '{"framework":"dom"}'],
+    });
+    const state = {
+      repoRoot: resolve(f.root, "repo"),
+      baseCommit: "HEAD",
+      input: {
+        task: "Counter",
+        workflow: { flowRuntime: "codex", writeFiles: ["src/solve.js"] },
+        checks: [
+          { command: [process.execPath, runner, '{"framework":"dom"}'] },
+        ],
+      },
+      review: {
+        outcome: "review",
+        criteria: [{ id: "AC-1", status: "review", reason: "Missing click" }],
+      },
+    } as unknown as RunState;
+    const extra = await proposeObservation(
+      state,
+      "Click",
+      new AbortController().signal,
+      async () => ({
+        criterionId: "AC-1",
+        test: "import {mount} from './src/solve.js';mount()",
+        clicks: ["button"],
+        observe: [{ selector: "button", property: "text" }],
+        expected: '["1"]',
+      }),
+    );
+    assert.deepEqual(JSON.parse(extra.baseline).actual, ["-1"]);
+    state.supplements = [extra];
+    const [check] = observationChecks(state);
+    assert.equal(check.command[1], runner);
+    assert.equal(check.requireScreenshot, true);
+  } finally {
+    await cleanup?.();
+  }
+}

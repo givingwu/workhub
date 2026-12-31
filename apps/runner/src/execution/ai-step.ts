@@ -44,7 +44,11 @@ export async function runAiStep(
           })),
         )
       : "";
-  const prompt = `Run member: ${String(step.config.memberId ?? agent.id)}\nTask: ${state.input.task}\nAcceptance criteria: ${JSON.stringify(state.input.criteria.map((c) => ({ id: c.id, description: c.description })))}\nStep: ${step.title}\nInstructions: ${String(step.config.prompt || "")}\nPrior artifacts: ${JSON.stringify(Object.fromEntries(Object.entries(state.outputs).filter(([id]) => !step.dependsOn.length || step.dependsOn.includes(id))))}\n${step.type === "ai.verification" ? `Independently assess this actual final diff: ${await ports.repository.diff(state.id, state.worktree!)}\nAnd these actual command results: ${JSON.stringify(evidence)}. Return pass only if each required condition is supported by applicable evidence. Missing, stale, or uncertain evidence is review. Assess exactly the supplied acceptance criterion IDs. findings.evidenceIds must contain only evidence-* IDs from the command result records above; artifact-* IDs belong to a different namespace and must never appear in findings.evidenceIds. Use an empty evidenceIds array when no applicable evidence record exists; record additional limitations in the reason rather than inventing criterion IDs. Return only the requested JSON.` : write ? `Implement the approved plan: ${state.input.workflow.executionMode === "react" ? step.title : state.plan}. Use write_file capability to modify the checkout; do not commit.${feedback}` : "Analyze the available context using only the tools supplied to this step. Explain the bug, proposed changes, risks, and acceptance coverage."}`;
+  const reviewDiff =
+    step.type === "ai.verification"
+      ? await ports.repository.diff(state.id, state.worktree!)
+      : "";
+  const prompt = `Run member: ${String(step.config.memberId ?? agent.id)}\nTask: ${state.input.task}\nAcceptance criteria: ${JSON.stringify(state.input.criteria.map((c) => ({ id: c.id, description: c.description })))}\nStep: ${step.title}\nInstructions: ${String(step.config.prompt || "")}\nPrior artifacts: ${JSON.stringify(Object.fromEntries(Object.entries(state.outputs).filter(([id]) => !step.dependsOn.length || step.dependsOn.includes(id))))}\n${step.type === "ai.verification" ? `Independently assess this actual final diff: ${reviewDiff}\nAnd these actual command results: ${JSON.stringify(evidence)}. Return pass only if each required condition is supported by applicable evidence. Missing, stale, or uncertain evidence is review. Distinguish implementation defects (fail) from missing observations (review, specify the exact behavior needed) and product or scope questions (review, prefix reason with DECISION:). For docs with API examples require an executable observation against the real source in addition to Markdown checks. A supplementary result contains baseline and current observations. Judge the documented API against unchanged source, not against hypothetical production infrastructure. Assess exactly the supplied acceptance criterion IDs. findings.evidenceIds must contain only evidence-* IDs from the command result records above; artifact-* IDs belong to a different namespace and must never appear in findings.evidenceIds. Use an empty evidenceIds array when no applicable evidence record exists; record additional limitations in the reason rather than inventing criterion IDs. Return only the requested JSON.` : write ? `Implement the approved plan: ${state.input.workflow.executionMode === "react" ? step.title : state.plan}. Use write_file capability to modify the checkout; do not commit.${feedback}` : "Analyze the available context using only the tools supplied to this step. Explain the bug, proposed changes, risks, and acceptance coverage."}`;
   if (
     step.type === "ai.verification" &&
     (!state.checkSnapshot || state.checkSnapshot !== before)
@@ -324,6 +328,33 @@ export async function runAiStep(
       };
       state.limitations.push(reason);
     } else state.review = parsed;
+    if (
+      state.input.workflow.writeFiles?.includes("README.md") &&
+      /^\+\s*```(?:js|javascript|ts|typescript)\b/im.test(reviewDiff) &&
+      state.input.checks.some((c) =>
+        c.command[1]?.endsWith("/regression.mts"),
+      ) &&
+      !state.supplements?.length &&
+      parsed.outcome === "pass" &&
+      !issues.length
+    ) {
+      const row =
+        parsed.criteria.find((c) =>
+          /API|组件|example|代码|示例/i.test(c.reason),
+        ) ?? parsed.criteria[0];
+      ports.journal.event(
+        state,
+        step.id,
+        "evidence.gap",
+        row.id,
+        { reason: "unverified_examples" },
+        attempt.id,
+      );
+      row.status = "review";
+      row.reason =
+        "Missing independent execution of documented examples against real public API";
+      parsed.outcome = "review";
+    }
     state.reviewArtifactIds = [runtimeArtifact.id, reportArtifact.id];
     state.verifiedSnapshot = before === state.checkSnapshot ? before : null;
   }

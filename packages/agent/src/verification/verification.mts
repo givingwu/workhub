@@ -37,9 +37,15 @@ export function assess(
           (!finding.criterionId || finding.criterionId === c.id),
       );
     const checksPassed =
+      (state.supplements ?? []).every(
+        (item, i) =>
+          item.criterionId !== c.id ||
+          ev.some((e) => e.checkId === state.id + "-supplement-" + (i + 1)),
+      ) &&
       checks.every((check) =>
         ev.some((e) => e.checkId === state.id + "-" + check.id),
-      ) && ev.every((e) => e.passed && e.snapshotId === state.checkSnapshot);
+      ) &&
+      ev.every((e) => e.passed && e.snapshotId === state.checkSnapshot);
     let missingObservation: Assessment["missingObservation"];
     let outcome: Outcome = "review",
       reason = "Missing command evidence or independent review";

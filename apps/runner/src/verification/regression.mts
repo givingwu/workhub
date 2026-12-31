@@ -26,7 +26,7 @@ export const sourcePath = z
   .refine((path) => !path.endsWith(".d.ts"))
   .refine((path) => !/(?:^|\/)(?:node_modules|vendor|dist|build)\//.test(path))
   .regex(
-    /^(?:src|lib|packages)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[\w-]+)*\.(?:m?[jt]s|[jt]sx|vue|css)$/,
+    /^(?:README\.md|(?:src|lib|packages)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]+(?:\.[\w-]+)*\.(?:m?[jt]s|[jt]sx|vue|css))$/,
   );
 export const scenario = z
   .object({
@@ -98,6 +98,8 @@ export async function evaluate(
         const source = read(path);
         if (source === undefined) continue;
         loaded.add(path);
+        if (path === "README.md")
+          return "export default " + JSON.stringify(source) + ";";
         return (
           "const process={env:{NODE_ENV:'development'}};\n" +
           (/\.m?ts$/.test(path)

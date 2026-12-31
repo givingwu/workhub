@@ -107,8 +107,26 @@ export function dispatchRequest(
     !!state.checkSnapshot &&
     !needsRetest &&
     (readyForReview || remaining === 1);
+  const gap =
+    last === "ai.verification" &&
+    state.review?.outcome === "review" &&
+    state.checkSnapshot &&
+    evidenceNow.length &&
+    evidenceNow.every((e) => e.passed) &&
+    state.input.workflow.writeFiles?.length &&
+    state.input.checks.some((c) =>
+      /\/(?:regression|component-check)\.mts$/.test(c.command[1]),
+    ) &&
+    state.review.criteria.some((c) => c.status === "review");
   const actions = [verdict === "pass" ? "finish" : "stop"];
-  if (remaining > 0 && verdict !== "pass") {
+  if (gap) {
+    if (
+      !state.review?.criteria.some((c) => c.reason.startsWith("DECISION:")) &&
+      remaining >= 2 &&
+      (state.supplements?.length ?? 0) < 2
+    )
+      actions.push("check:supplement");
+  } else if (remaining > 0 && verdict !== "pass") {
     if (!reviewOnly) actions.push("check:verifier");
     if (!baselineRequired && !needsRetest) {
       for (const candidate of candidates) {
@@ -203,7 +221,7 @@ export function dispatchRequest(
     ...(baselineRequired
       ? ["Collect the baseline with check:verifier before changes."]
       : []),
-    "Compose this run's team from the authorized templates. Matching members are reused.",
+    "Compose this run's team from the authorized templates. Matching members are reused. check:supplement adds a read-only isolated observation for a missing behavior identified by review and reruns original checks. Use it for evidence gaps. Stop for product decisions, permission or scope changes.",
     "After every implementation, recheck the snapshot. Reserve two assignments for recheck and independent review. Delegate passing repairs to the review Bot. On the final available assignment, have the reviewer assess the latest evidence and outstanding failures. Stop if blocked or unsafe.",
     ...(scoped
       ? [
@@ -257,15 +275,19 @@ export function dispatchRequest(
         throw Error("Skill outside selected Bot pool");
       if (action === "finish" || action === "stop")
         return { action, reason, target: undefined };
-      if (!assignment && action !== "check:verifier")
+      if (!assignment && !action.startsWith("check:"))
         throw Error("Missing Bot assignment");
       const bot = workflow.agents.find(
         (a) => a.id === action.slice(action.indexOf(":") + 1),
       )!;
-      const type = action === "check:verifier" ? "command.check" : botRole(bot);
+      const type = action.startsWith("check:") ? "command.check" : botRole(bot);
       const target: StepDef = {
         id: "dispatch-" + (state.cursor + 1),
-        title: assignment || "Run frozen acceptance checks",
+        title:
+          assignment ||
+          (action === "check:supplement"
+            ? "Collect missing review evidence"
+            : "Run frozen acceptance checks"),
         agentId: type === "command.check" ? undefined : bot.id,
         type,
         capabilityProfile:
@@ -275,7 +297,11 @@ export function dispatchRequest(
               ? "workspace-write"
               : "read-only",
         config:
-          type === "command.check" ? {} : { prompt: assignment, skillIds },
+          type === "command.check"
+            ? action === "check:supplement"
+              ? { supplement: true }
+              : {}
+            : { prompt: assignment, skillIds },
         dependsOn: [],
       };
       return {

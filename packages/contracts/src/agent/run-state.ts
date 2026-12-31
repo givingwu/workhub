@@ -173,6 +173,7 @@ export interface Approval {
 
 /** 持久化运行聚合；包含冻结输入、执行游标、审批、事件和证据记录。 */
 export interface RunState {
+  supplements?: { criterionId: string; scenario: string; baseline: string }[];
   team?: {
     id: string;
     template: string;
