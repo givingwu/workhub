@@ -1,3 +1,4 @@
+import FlowAgentCard from "../FlowAgentCard";
 import BotAssistant from "../BotAssistant";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
@@ -42,6 +43,11 @@ export default function BotEditor({
       </div>
     );
   const { entries, bindings } = draft;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(session.editor);
+  const invalidTeam = Object.entries(bindings).some(
+    ([role, id]) =>
+      !entries.some((b) => b.role === role && b.id === id && b.enabled),
+  );
   function change(next: Editor) {
     set(next);
     fail("");
@@ -58,7 +64,7 @@ export default function BotEditor({
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault();
-        if (pending) return;
+        if (pending || invalidTeam || !dirty) return;
         wait(true);
         fail("");
         done(false);
@@ -82,6 +88,7 @@ export default function BotEditor({
       }}
     >
       <fieldset disabled={pending} className="space-y-5 min-w-0">
+        <FlowAgentCard {...{ draft, change, session, api, t }} />
         {Object.keys(bindings).map((role) => {
           const group = entries.filter((b) => b.role === role),
             builtin = group[0];
@@ -91,34 +98,10 @@ export default function BotEditor({
           return (
             <div key={role} className="space-y-3">
               <div className="row flex-wrap">
-                <h2 className="capitalize mr-auto">{role}</h2>
-                <label className="row max-w-full">
-                  {t("默认", "Default")}
-                  <select
-                    className="max-w-48"
-                    aria-label={role + " default"}
-                    value={bindings[role]}
-                    onChange={(e) =>
-                      change({
-                        ...draft,
-                        bindings: { ...bindings, [role]: e.target.value },
-                      })
-                    }
-                  >
-                    {invalid && (
-                      <option disabled value={bindings[role]}>
-                        {t("绑定失效", "Unavailable")}
-                      </option>
-                    )}
-                    {group
-                      .filter((b) => b.enabled)
-                      .map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name || role + " Bot"} · {b.id.slice(0, 10)}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                <h2 className="capitalize">{role}</h2>
+                <span className="hint mr-auto">
+                  {group.length} {group.length === 1 ? "Bot" : "Bots"}
+                </span>
                 <button
                   type="button"
                   className="btn"
@@ -155,7 +138,34 @@ export default function BotEditor({
               {group.map((b) => {
                 const cap = session.roster?.find((c) => c.id === b.id);
                 return (
-                  <section className="panel" key={b.id}>
+                  <section
+                    className="panel focus-within:border-muted"
+                    key={b.id}
+                  >
+                    <div className="row flex-wrap text-xs border-b pb-3">
+                      {bindings[role] === b.id && b.enabled ? (
+                        <span className="rounded-md px-2 py-1 text-good bg-good/10">
+                          {t("默认成员", "Default member")}
+                        </span>
+                      ) : (
+                        <button
+                          className="btn"
+                          type="button"
+                          disabled={!b.enabled}
+                          onClick={() =>
+                            change({
+                              ...draft,
+                              bindings: { ...bindings, [role]: b.id },
+                            })
+                          }
+                        >
+                          {t("设为默认", "Set as default")}
+                        </button>
+                      )}
+                      <span className="ml-auto hint">
+                        {b.skills.length} Skills · {b.mcp.length} MCP
+                      </span>
+                    </div>
                     {cap ? (
                       <Capability bot={cap} t={t} showExtensions={false} />
                     ) : (
@@ -245,6 +255,15 @@ export default function BotEditor({
         })}
       </fieldset>
       <div className="sticky bottom-0 bg-paper border rounded-xl p-3 row flex-wrap shadow-sm">
+        {!error && !saved && !pending && (
+          <span className={invalidTeam ? "text-bad text-xs" : "hint"}>
+            {invalidTeam
+              ? t("请重新选择默认成员", "Choose a valid team")
+              : dirty
+                ? t("有未保存的更改", "Unsaved changes")
+                : t("已与当前账号同步", "Saved for this account")}
+          </span>
+        )}
         {error && (
           <span role="alert" className="text-bad">
             {message(error, t)}
@@ -268,7 +287,11 @@ export default function BotEditor({
             ? t("重新加载", "Reload")
             : t("撤销更改", "Discard changes")}
         </button>
-        <button type="submit" className="primary" disabled={pending}>
+        <button
+          type="submit"
+          className="primary"
+          disabled={pending || invalidTeam || !dirty}
+        >
           {t("保存", "Save")}
         </button>
       </div>

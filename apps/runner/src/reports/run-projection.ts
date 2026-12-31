@@ -50,6 +50,17 @@ export function projectRun(r: StoredRun, s: Timeline) {
       });
     return result;
   });
+  const assignments = (s.reactCycles ?? []).filter(
+    (c) =>
+      c.assignment &&
+      (c.executedAttemptId || (gate && c.approvalId === gate.id)),
+  );
+  const nameOf = (id?: string) =>
+    id ? s.input.workflow.agents.find((a) => a.id === id)?.name : undefined;
+  const botPath = assignments.flatMap((c) => {
+    const name = nameOf(c.assignment?.agentId);
+    return name ? [safe(name, 48)] : [];
+  });
   const pending = gate && {
     digest: gate.operationDigest,
     tree: gate.snapshotId,
@@ -63,6 +74,8 @@ export function projectRun(r: StoredRun, s: Timeline) {
   return {
     ...r,
     status,
+    assignedBot: nameOf(assignments.at(-1)?.assignment?.agentId),
+    botPath,
     events,
     pending,
     revision: s.revision,

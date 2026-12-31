@@ -185,3 +185,36 @@ it("reserves a retest and independent review after a scoped fix", () => {
       ?.type,
   ).toBe("ai.verification");
 });
+
+it("freezes coordination guidance independently of the Bot roster without granting tools", () => {
+  const state = fixture();
+  const coordinator = {
+    instructions: "Reproduce before dispatching a fix",
+    skills: ["pstack:principle-prove-it-works"],
+  };
+  const make = () =>
+    draft(
+      {
+        issue: { url: "https://example.org/issues/1", repo: "org/repo" },
+        account: { login: "fixture", host: "example.org", provider: "GitLab" },
+        bots: defaults,
+        criteria: ["visible"],
+        branch: "main",
+        coordinator,
+      },
+      null,
+    );
+  const plan = make();
+  state.input.workflow = StartInput.parse({
+    ...state.input,
+    workflow: plan.workflow,
+  }).workflow;
+  coordinator.instructions = "changed";
+  expect(make().workflow.id).not.toEqual(plan.workflow.id);
+  const req = dispatchRequest(state, "review", []);
+  expect(req.prompt).toContain("Reproduce before dispatching a fix");
+  expect(req.prompt).toContain("Prove It Works");
+  expect(req.agent.writes).toBe("none");
+  expect(req.agent.tools).toEqual([]);
+  expect(plan.workflow.agents.every((a) => !a.skills.length)).toBe(true);
+});

@@ -78,6 +78,7 @@ export async function createPreview(
     workflow: "FlowAgent · ReAct",
     runner: service.runner.id,
     flowRuntime: config.flowRuntime,
+    coordinator: config.coordinator,
     bots: config.bots,
     names: config.names,
     versions: config.versions,

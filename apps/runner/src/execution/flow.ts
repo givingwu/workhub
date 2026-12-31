@@ -32,7 +32,10 @@ import { flowDetail } from "../reports/run-detail.ts";
 import { ensureReport, visualReport } from "../reports/run-reports.ts";
 type RunSummary = StoredRun &
   Partial<
-    Pick<ReturnType<typeof projectRun>, "pending" | "revision" | "step">
+    Pick<
+      ReturnType<typeof projectRun>,
+      "botPath" | "assignedBot" | "pending" | "revision" | "step"
+    >
   > & { status: string };
 
 type RunnerPort = Pick<LocalRunner, "id" | "inspect" | "preview" | "platform">;

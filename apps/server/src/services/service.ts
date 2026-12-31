@@ -220,15 +220,34 @@ export function createDispatch(
     }
     if (action === "metrics") return evidenceMetrics(live, runs());
     if (action === "states")
-      return runs().map(({ id, issue, status, started, seen, step }) => ({
-        id,
-        repo: issue.repo,
-        number: issue.number,
-        status,
-        started,
-        seen,
-        step,
-      }));
+      return runs().map((run) => {
+        const { id, issue, status, started, seen, step } = run;
+        return {
+          assignedBot: demo
+            ? run.plan?.candidates?.find((bot) => bot.role === step)?.name
+            : "assignedBot" in run
+              ? run.assignedBot
+              : undefined,
+          botPath:
+            "botPath" in run
+              ? run.botPath
+              : demo && "events" in run
+                ? run.events.flatMap((e) => {
+                    const name = run.plan?.candidates?.find(
+                      (bot) => bot.role === e.step,
+                    )?.name;
+                    return name ? [name] : [];
+                  })
+                : undefined,
+          id,
+          repo: issue.repo,
+          number: issue.number,
+          status,
+          started,
+          seen,
+          step,
+        };
+      });
     check(platform, "ACCESS");
     const issue = await platform.one(b.repo, b.number);
     check(equal(account, engine.get("account")), "AUTH");

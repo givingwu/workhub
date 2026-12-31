@@ -32,6 +32,8 @@ export const state = {
   status: required,
   started: required,
   step: text,
+  assignedBot: opt(text),
+  botPath: opt(strings),
   seen: opt(flag),
   outcome: maybe(text),
 };

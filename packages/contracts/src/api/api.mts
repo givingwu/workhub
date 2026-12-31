@@ -35,7 +35,11 @@ const entry = {
   skills: strings,
   mcp: strings,
 };
-const editor = { bindings: dictionary, revision: required };
+const editor = {
+  coordinator: opt(body({ instructions: text, skills: strings })),
+  bindings: dictionary,
+  revision: required,
+};
 const saved = opt(array(object({ key: required, account })));
 import {
   coordinator,

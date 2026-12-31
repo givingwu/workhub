@@ -1,4 +1,9 @@
-import { bindings as groupTools, validExtensions } from "./discovery.ts";
+import {
+  bindings as groupTools,
+  validExtensions,
+  pstackCatalog,
+  sensitive,
+} from "./discovery.ts";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { check } from "@workhub/contracts/errors";
@@ -19,7 +24,18 @@ interface SavedEntry extends Pick<
   skills?: { id: string }[];
   mcp?: ReturnType<typeof groupTools>;
 }
+const coordinator = z
+  .object({
+    instructions: z
+      .string()
+      .trim()
+      .max(1000)
+      .refine((value) => !sensitive(value)),
+    skills: z.array(z.string().max(120)).max(12),
+  })
+  .strict();
 interface SavedCatalog {
+  coordinator?: z.infer<typeof coordinator>;
   entries?: SavedEntry[];
   names?: Partial<typeof defaults>;
   bots?: Partial<typeof defaults>;
@@ -55,6 +71,7 @@ const entry = z
   .strict();
 const schema = z
   .object({
+    coordinator: coordinator.optional(),
     entries: z.array(entry).min(3).max(40),
     bindings: z.record(z.enum(roles), z.string()),
     revision: z.string(),
@@ -105,6 +122,7 @@ export function roster(store: CatalogStore, account: unknown) {
   return {
     entries,
     bindings,
+    coordinator: raw?.coordinator ?? { instructions: "", skills: [] },
     revision: digest([entries, bindings, raw?.revision]),
   };
 }
@@ -118,6 +136,17 @@ export function saveRoster(
   check(parsed.success, "BOT_POLICY");
   const { entries, bindings, revision } = parsed.data;
   check(previous.revision === revision, "BOT_STALE");
+  const lead = parsed.data.coordinator ?? previous.coordinator;
+  const available = new Set(
+    pstackCatalog()
+      .filter((s) => !s.reason)
+      .map((s) => s.id),
+  );
+  check(
+    new Set(lead.skills).size === lead.skills.length &&
+      lead.skills.every((id) => available.has(id)),
+    "BOT_POLICY",
+  );
   const ids = new Map<string, string>();
   const records = entries.map((e) => {
     check(!ids.has(e.id), "BOT_CONFIG");
@@ -161,6 +190,7 @@ export function saveRoster(
   }
   store.put("catalog:" + digest(account), {
     schemaVersion: 3,
+    coordinator: lead,
     revision: randomUUID(),
     entries: records,
     bindings: selected,

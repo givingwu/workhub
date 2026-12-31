@@ -66,6 +66,22 @@ export const Workflow = z
       .optional(),
     writeFiles: z.array(z.string().min(1)).min(1).max(100).optional(),
     flowRuntime: z.optional(coordinator),
+    guidance: z
+      .object({
+        instructions: z.string().max(1000),
+        skills: z
+          .array(
+            z
+              .object({
+                id: z.string().regex(/^pstack:[\w-]+$/),
+                text: z.string().min(1).max(60000),
+              })
+              .strict(),
+          )
+          .max(12),
+      })
+      .strict()
+      .optional(),
     cloudTarget: z.string().optional(),
     executionMode: z.enum(["recorded", "react"]).optional(),
     detourPolicy: DetourPolicy.optional(),

@@ -36,6 +36,7 @@ export function settings(store: CatalogStore, account: unknown) {
     ]),
   );
   return {
+    coordinator: editor.coordinator,
     ...projectCatalog({
       entries: editor.entries,
       bindings: Object.fromEntries(roles.map((role) => [role, selected[role]])),

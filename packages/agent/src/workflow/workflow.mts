@@ -1,4 +1,8 @@
-import { bindings, resolveSkills } from "../bots/discovery.ts";
+import {
+  bindings,
+  resolveSkills,
+  coordinationSkills,
+} from "../bots/discovery.ts";
 import { BrowserPlan, browserChecks } from "../bots/browser-plan.mts";
 import { z } from "zod";
 import { PlannedCheck } from "@workhub/contracts";
@@ -25,6 +29,7 @@ export const builtins = {
 };
 type Role = keyof typeof builtins;
 type Preview = {
+  coordinator?: { instructions: string; skills: string[] };
   flowRuntime?: import("@workhub/contracts/cloud").Coordinator;
   runtime?: string;
   issue: { url: string; repo: string; title?: string; body?: string };
@@ -178,11 +183,21 @@ export function draft(p: Preview, root: string | null, browserRunner?: string) {
     );
   const writeFiles =
     p.autoFix && p.publishDraft ? p.publication?.files : undefined;
+  const lead = p.coordinator;
+  const guidance =
+    lead && (lead.instructions || lead.skills.length)
+      ? {
+          instructions: lead.instructions,
+          skills: coordinationSkills(lead.skills),
+        }
+      : undefined;
   const workflow = {
+    ...(guidance ? { guidance } : {}),
     id:
       "autonomous-" +
       digest([
         agents,
+        ...(guidance ? [guidance] : []),
         policy,
         p.flowRuntime ?? "codex",
         ...(writeFiles ? [writeFiles, autonomousAssignments] : []),

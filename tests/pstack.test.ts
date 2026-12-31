@@ -99,3 +99,40 @@ test("pstack reference gateway requires the pinned bundle and serves only indexe
     }
   }
 });
+
+test("FlowAgent settings are owner-specific, validate pstack ids and reject stale writes", () => {
+  const db = new Map(),
+    store = {
+      get: (k: string) => db.get(k),
+      put: (k: string, v: unknown) => db.set(k, v),
+    },
+    account = { login: "one" };
+  const { editor } = settings(store, account);
+  editor.coordinator = {
+    instructions: "Check evidence",
+    skills: ["pstack:principle-prove-it-works"],
+  };
+  const saved = saveSettings(store, account, { editor });
+  assert.deepEqual(saved.editor.coordinator, editor.coordinator);
+  assert.deepEqual(
+    settings(store, { login: "two" }).editor.coordinator.skills,
+    [],
+  );
+  assert.throws(() => saveSettings(store, account, { editor }), /BOT_STALE/);
+  for (const skills of [
+    ["codex:ui"],
+    ["pstack:missing"],
+    ["pstack:how", "pstack:how"],
+  ]) {
+    assert.throws(
+      () =>
+        saveSettings(store, account, {
+          editor: {
+            ...saved.editor,
+            coordinator: { instructions: "", skills },
+          },
+        }),
+      /BOT_POLICY/,
+    );
+  }
+});
