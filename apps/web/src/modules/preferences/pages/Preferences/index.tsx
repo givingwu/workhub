@@ -10,6 +10,7 @@ import {
   type T,
   type State,
 } from "@/models/Workspace.model";
+import { useWorkspace } from "@/contexts/Workspace.context";
 import type { Go } from "@/contexts/Workspace.context";
 
 export default function Preferences({
@@ -31,7 +32,38 @@ export default function Preferences({
   go: Go;
   activity: boolean;
 }) {
+  const {
+    board: { q },
+  } = useWorkspace();
   const local = session.account.provider === "Local";
+  if (!local && bots && q.get("tab") === "skills")
+    return (
+      <div className="space-y-4">
+        <h1>Skills</h1>
+        {session.candidates.map((bot) => (
+          <section key={bot.id} className="panel">
+            <h2>{bot.name}</h2>
+            {bot.skills?.length ? (
+              bot.skills.map((s) => <p key={s.id}>{s.name || s.id}</p>)
+            ) : (
+              <span className="hint">
+                {t("未绑定技能", "No skills assigned")}
+              </span>
+            )}
+          </section>
+        ))}
+        <button className="btn" onClick={() => go({ tab: "" })}>
+          {t("管理 Bots", "Manage Bots")}
+        </button>
+      </div>
+    );
+  if (!local && !bots && q.get("tab") === "brains")
+    return (
+      <div className="max-w-3xl mx-auto space-y-5">
+        <h1>Brains</h1>
+        <FlowRuntime {...{ session, api, t, update }} />
+      </div>
+    );
   if (bots && !local)
     return (
       <>

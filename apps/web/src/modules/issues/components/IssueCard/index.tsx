@@ -1,4 +1,5 @@
-import { decision } from "../../locales/factory";
+import TeamIcon from "../TeamIcon";
+import { decision, role } from "../../locales/factory";
 import { status } from "@/locales/workspace";
 import {
   lane,
@@ -10,6 +11,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import {
   Activity,
+  Ellipsis,
   ArrowUpRight,
   BookMarked,
   CircleDashed,
@@ -29,6 +31,8 @@ type Props = {
   queue: boolean;
   list: boolean;
   onNavigate: () => void;
+  traditional?: boolean;
+  onSelect?: () => void;
 };
 export default function IssueCard({
   issue,
@@ -39,6 +43,8 @@ export default function IssueCard({
   queue,
   list,
   onNavigate,
+  traditional,
+  onSelect,
 }: Props) {
   const labels = issueCardMessages(t);
   const tags = issue.labels ?? [];
@@ -60,7 +66,9 @@ export default function IssueCard({
           ? queue && runState.status === "review"
             ? "acceptance"
             : "runs"
-          : undefined,
+          : !action && onSelect && runState
+            ? "map"
+            : undefined,
     },
     onClick: (event: React.MouseEvent) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -88,6 +96,76 @@ export default function IssueCard({
       : laneIndex === 0
         ? Clock3
         : Activity;
+  if (onSelect) {
+    const type = tags
+      .find((tag) => tag.name.startsWith("type::"))
+      ?.name.slice(6);
+    const priority = tags
+      .find((tag) => /^(prio::)?p\d+$/i.test(tag.name))
+      ?.name.split("::")
+      .at(-1);
+    const bot = runState?.assignedBot || issue.users[0] || labels.unassigned;
+    return (
+      <article
+        className="issue-tile"
+        title={[issue.repo, ...tags.map((tag) => tag.name)].join(" · ")}
+      >
+        <div className="row justify-between hint">
+          #{issue.number}
+          <button
+            onClick={onSelect}
+            aria-label={t("选择议题", "Select issue") + " #" + issue.number}
+          >
+            <Ellipsis />
+          </button>
+        </div>
+        <Link {...link(false)} draggable={false} className="tile-title">
+          {issue.title}
+        </Link>
+        {tags.length > 0 && (
+          <div className="mobile-tags">
+            {tags.map((tag) => (
+              <span key={tag.name}>{tag.name}</span>
+            ))}
+          </div>
+        )}
+        <div className="tile-owner row">
+          {traditional && (
+            <>
+              <span>{type || t("议题", "Issue")}</span>
+              <span
+                className={
+                  priority?.toLowerCase() === "p1"
+                    ? "text-bad mr-auto"
+                    : "text-warn mr-auto"
+                }
+              >
+                {priority?.toUpperCase()}
+              </span>
+            </>
+          )}
+          <TeamIcon
+            name={bot}
+            index={runState ? role(runState) : 0}
+            size={18}
+          />
+          {!traditional && <span className="truncate">{bot}</span>}
+        </div>
+        <Link
+          {...link(true)}
+          draggable={false}
+          className="tile-action"
+          aria-label={action}
+          title={action}
+        >
+          <span>
+            {issue.closed ? t("已关闭", "Closed") : status(runState, t)}
+          </span>
+          <b>{action} ↗</b>
+        </Link>
+      </article>
+    );
+  }
   return (
     <article
       className={
@@ -114,6 +192,7 @@ export default function IssueCard({
       <div className="min-w-0">
         <Link
           {...link(false)}
+          draggable={onSelect ? false : undefined}
           className="block text-left wrap-anywhere font-semibold text-[14px] before:absolute before:inset-0"
         >
           {issue.title}
@@ -199,6 +278,7 @@ export default function IssueCard({
         </span>
         <Link
           {...link(true)}
+          draggable={onSelect ? false : undefined}
           className="row !gap-1 relative shrink-0 font-medium"
         >
           {action}

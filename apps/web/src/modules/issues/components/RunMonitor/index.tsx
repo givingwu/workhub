@@ -25,9 +25,11 @@ import { Screen } from "./Screen";
 
 export default function RunMonitors({
   states,
+  single,
   open,
 }: {
   states: State[];
+  single?: boolean;
   open: (state: State, tab: string) => void;
 }) {
   const {
@@ -47,7 +49,11 @@ export default function RunMonitors({
           )}
         </p>
       )}
-      <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-3">
+      <div
+        className={
+          single ? "min-w-0" : "grid sm:grid-cols-2 xl:grid-cols-4 gap-3"
+        }
+      >
         {states.map((state) => (
           <RunMonitor
             key={state.id}

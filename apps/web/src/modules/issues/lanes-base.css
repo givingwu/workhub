@@ -1,0 +1,102 @@
+.issue-lanes,
+.task-lanes,
+.session-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.work-lane {
+  background: color-mix(in srgb, var(--paper) 93%, var(--ink));
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 7px;
+  min-width: 0;
+  min-height: clamp(285px, 44vh, 580px);
+}
+.work-lane h2 {
+  padding: 7px 6px 12px;
+  font-size: 15px;
+}
+.work-lane[data-warning="true"] {
+  background: color-mix(in srgb, var(--paper) 91%, var(--warn));
+  border-color: color-mix(in srgb, var(--warn) 45%, var(--paper));
+}
+.work-lane[data-warning="true"] h2 {
+  color: var(--warn);
+}
+.lane-card article,
+.work-task {
+  margin-bottom: 9px;
+  border-radius: 11px;
+  box-shadow: 0 3px 7px #0001;
+  transition:
+    border-color 0.16s,
+    transform 0.16s;
+}
+.dark .lane-card article,
+.dark .work-task {
+  background: #2e2e31;
+  border-color: #424245;
+}
+.dark [data-warning="true"] article,
+.dark [data-warning="true"] .work-task {
+  background: #422f1d;
+  border-color: #855932;
+}
+.lane-card[data-selected="true"] article {
+  border-color: var(--good);
+  background: color-mix(in srgb, var(--paper) 88%, var(--good));
+}
+.issue-lanes[data-traditional="true"] {
+  grid-auto-columns: minmax(172px, 1fr);
+  grid-auto-flow: column;
+  grid-template-columns: none;
+  overflow-x: auto;
+  padding: 3px;
+}
+[draggable="true"].lane-card article {
+  cursor: grab;
+}
+.issue-summary {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 22px;
+  border-radius: 14px;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.issue-summary > div {
+  flex: 1 1 210px;
+  min-width: 0;
+}
+.issue-lanes .work-lane {
+  max-height: clamp(360px, 53dvh, 760px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.issue-lanes .work-lane[data-unlabeled="true"] {
+  order: -1;
+}
+.issue-lanes[data-traditional="true"] .work-lane {
+  border-top: 3px solid var(--stage-color, var(--line));
+}
+.issue-lanes[data-traditional="true"] [data-stage="1"],
+.issue-lanes[data-traditional="true"] [data-stage="6"] {
+  --stage-color: var(--good);
+}
+.issue-lanes[data-traditional="true"] [data-stage="2"] {
+  --stage-color: var(--info);
+}
+.issue-lanes[data-traditional="true"] [data-stage="3"] {
+  --stage-color: #42bed2;
+}
+.issue-lanes[data-traditional="true"] [data-stage="4"],
+.issue-lanes[data-traditional="true"] [data-stage="5"] {
+  --stage-color: #a185eb;
+}
+.work-task,
+.lane-card {
+  position: relative;
+}

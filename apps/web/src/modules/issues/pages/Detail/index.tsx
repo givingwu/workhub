@@ -1,3 +1,4 @@
+import "../../board.css";
 import type { Go } from "@/contexts/Workspace.context";
 import { message, status } from "@/locales/workspace";
 import {
@@ -20,6 +21,10 @@ import { startKey } from "../../components/StartRunDrawer/recovery.hook";
 import StartRunDrawer from "../../components/StartRunDrawer";
 import { isDelivering } from "../../utils/delivery.util";
 
+import EvidenceDesk from "../../components/EvidenceDesk";
+import TeamIcon from "../../components/TeamIcon";
+import { factoryTasks } from "../../utils/factoryTasks.util";
+import FactoryRoom from "../../components/FactoryRoom";
 import RunDetails from "../../components/RunDetails";
 import { useRunActions } from "../../hooks/runActions.hook";
 type Props = {
@@ -71,7 +76,13 @@ export default function Detail({
     id = q.get("run"),
     latest = data?.history[0],
     selectedRun = id ? data?.history.find((run) => run.id === id) : latest;
+  const room =
+    selectedRun && (tab === "map" || tab === "acceptance")
+      ? selectedRun
+      : undefined;
+  const tasks = room ? factoryTasks(room, t) : [];
   const tabs = [
+    { id: "map", label: "Factory Map" },
     { id: "overview", label: t("概览", "Overview") },
     { id: "runs", label: "Workflow Runs · " + (data?.history.length ?? 0) },
     { id: "changes", label: t("变更", "Changes") },
@@ -158,7 +169,65 @@ export default function Detail({
       )}
       {data && issue && (
         <>
-          <div className="row flex-wrap gap-y-3">
+          {room && (
+            <div className="room-toolbar">
+              <button
+                className="btn"
+                onClick={() =>
+                  tab === "map" ? back() : go({ tab: "map", run: room.id })
+                }
+              >
+                <ArrowLeft />
+                {tab === "map" ? t("议题", "Issues") : "Factory Map"}
+              </button>
+              {tab === "map" && <TeamIcon index={0} size={30} />}
+              <h2>{tab === "map" ? "Factory Map" : "Evidence"}</h2>
+              <button
+                className="truncate text-muted"
+                onClick={() => go({ tab: "overview" })}
+              >
+                /　#{issue.number}　{issue.title}
+              </button>
+              <select
+                aria-label={t("切换运行", "Switch run")}
+                value={room.id}
+                onChange={(e) => go({ run: e.target.value })}
+              >
+                {data.history.map((v, i) => (
+                  <option key={v.id} value={v.id}>
+                    Run #{data.history.length - i}
+                  </option>
+                ))}
+              </select>
+              {tab === "map" ? (
+                <>
+                  <button className="ml-auto" onClick={() => open(room)}>
+                    FlowAgent
+                  </button>
+                  <span className="text-good">
+                    •　
+                    {
+                      tasks.filter((task) => [1, 2].includes(task.stage)).length
+                    }{" "}
+                    {t("执行中", "working")}
+                  </span>
+                  <span className="text-warn">
+                    •　{tasks.filter((task) => task.stage === 3).length}{" "}
+                    {t("需要你", "needs you")}
+                  </span>
+                  <button
+                    className="primary"
+                    onClick={() => go({ tab: "acceptance", run: room.id })}
+                  >
+                    {t("查看证据", "View evidence")}
+                  </button>
+                </>
+              ) : (
+                <span className="ml-auto text-warn">•　{status(room, t)}</span>
+              )}
+            </div>
+          )}
+          <div className="room-heading row flex-wrap gap-y-3">
             <div className="flex min-w-0 flex-1 basis-80 items-start gap-3">
               <button
                 className="shrink-0 rounded-md border p-2 hover:bg-tone"
@@ -200,7 +269,7 @@ export default function Detail({
               )
             )}
           </div>
-          <div className="row justify-between flex-wrap border-b gap-x-4 pb-2">
+          <div className="room-links row justify-between flex-wrap border-b gap-x-4 pb-2">
             <nav className="flex flex-wrap gap-x-3 sm:gap-x-4 text-xs sm:text-[13px]">
               {tabs.map(({ id, label }) => (
                 <button
@@ -236,7 +305,7 @@ export default function Detail({
               ))}
             </nav>
             {selectedRun &&
-              ["changes", "delivery", "acceptance"].includes(tab) && (
+              ["map", "changes", "delivery", "acceptance"].includes(tab) && (
                 <div className="row flex-wrap max-w-full">
                   <select
                     aria-label="Run"
@@ -244,9 +313,9 @@ export default function Detail({
                     value={selectedRun.id}
                     onChange={(e) => go({ run: e.target.value })}
                   >
-                    {data.history.map((v) => (
+                    {data.history.map((v, i) => (
                       <option key={v.id} value={v.id}>
-                        Run {v.id.slice(0, 8)} ·{" "}
+                        Run #{data.history.length - i} · {v.id.slice(0, 8)} ·{" "}
                         {new Date(v.started).toLocaleString(
                           t("zh-CN", "en-GB"),
                           {
@@ -300,7 +369,15 @@ export default function Detail({
               </aside>
             </div>
           ) : !data.history.length ? (
-            <section className="panel">{t("暂无运行", "No runs yet")}</section>
+            <section className="panel">
+              <h2>{t("暂无运行", "No runs yet")}</h2>
+              <p>
+                {t(
+                  "启动后，FlowAgent 的任务分派和验收证据会出现在这里。",
+                  "Start a run to see FlowAgent assignments and evidence.",
+                )}
+              </p>
+            </section>
           ) : tab === "runs" && !id ? (
             <div className="panel">
               {data.history.map((v) => (
@@ -318,8 +395,42 @@ export default function Detail({
             </div>
           ) : !selectedRun ? (
             <p>{message("ACCESS", t)}</p>
+          ) : tab === "map" ? (
+            <FactoryRoom key={selectedRun.id} run={selectedRun} tasks={tasks} />
           ) : ["changes", "acceptance", "delivery"].includes(tab) ? (
             <section className="space-y-3 min-w-0">
+              {tab === "acceptance" && (
+                <EvidenceDesk
+                  key={selectedRun.id}
+                  run={selectedRun}
+                  owner={owner}
+                  t={t}
+                  onOpen={() =>
+                    go({
+                      tab: selectedRun.pending ? "runs" : "delivery",
+                      run: selectedRun.id,
+                    })
+                  }
+                />
+              )}
+              {tab === "acceptance" && (
+                <div className="row flex-wrap">
+                  <h2>Evidence</h2>
+                  <span className="hint">
+                    {selectedRun.report?.filter((r) => r.result === "pass")
+                      .length ?? 0}{" "}
+                    /{" "}
+                    {selectedRun.report?.length ?? selectedRun.criteria.length}{" "}
+                    {t("通过", "passed")}
+                  </span>
+                  <button
+                    className="btn ml-auto"
+                    onClick={() => go({ tab: "map", run: selectedRun.id })}
+                  >
+                    ← Factory Map
+                  </button>
+                </div>
+              )}
               {tab === "changes" ? (
                 <RunChanges r={selectedRun} t={t} key={selectedRun.id} />
               ) : tab === "delivery" ? (

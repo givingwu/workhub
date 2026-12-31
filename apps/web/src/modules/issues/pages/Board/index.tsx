@@ -1,3 +1,4 @@
+import "../../board.css";
 import { Skeleton } from "@/components/Skeleton";
 import type { Go } from "@/contexts/Workspace.context";
 import { message } from "@/locales/workspace";
@@ -12,14 +13,13 @@ import {
 } from "@/models/Workspace.model";
 import {
   ChevronDown,
-  Circle,
   CircleAlert,
-  CircleCheck,
   Columns3,
+  Workflow,
   ExternalLink,
+  Plus,
   List,
   ListFilter,
-  LoaderCircle,
   RefreshCw,
   Search,
   Square,
@@ -28,6 +28,7 @@ import {
 import { useDeferredValue, useEffect, useState } from "react";
 import { useIssueBatches, type Batch } from "../../hooks/issue-batches.hook";
 
+import IssueLanes from "../../components/IssueLanes";
 import IssueCard from "../../components/IssueCard";
 type Snapshot = {
   scope: string;
@@ -84,7 +85,8 @@ function ScopedBoard({
 }: Props & { scope: string }) {
   const repo = q.get("repo") || "",
     mine = !q.has("all"),
-    list = q.has("list") || queue;
+    traditional = q.get("list") === "traditional",
+    list = (q.has("list") && !traditional) || queue;
 
   const [saved] = useState(() => (memory?.scope === scope ? memory : null));
   const [term, setTerm] = useState(saved?.term ?? "");
@@ -111,8 +113,6 @@ function ScopedBoard({
     t("待开始", "To start"),
     t("已关闭", "Closed"),
   ];
-  const icons = [CircleAlert, LoaderCircle, Circle, CircleCheck],
-    colors = ["text-warn", "text-info", "text-muted", "text-good"];
   const statesByIssue = new Map(
     latest.map((runState) => [key(runState), runState]),
   );
@@ -165,9 +165,16 @@ function ScopedBoard({
   }
   const gh = account.provider === "GitHub";
   return (
-    <div className="space-y-3.5">
-      <div className="row justify-between">
-        <h1>{queue ? labels[0] : t("议题", "Issues")}</h1>
+    <div className={list ? "space-y-3.5" : "studio-board"}>
+      <div
+        className={
+          list ? "row justify-between" : "board-title row justify-between"
+        }
+      >
+        <h1 className="row">
+          {!list && <Columns3 />}
+          {queue ? labels[0] : t("议题看板", "Issue Board")}
+        </h1>
         {queue ? (
           <button className="btn" onClick={reload} disabled={pending}>
             <RefreshCw
@@ -178,6 +185,10 @@ function ScopedBoard({
         ) : (
           <a
             className="primary"
+            aria-label={t(
+              "在 " + account.provider + " 新建",
+              "New on " + account.provider,
+            )}
             target="_blank"
             rel="noreferrer"
             href={
@@ -191,11 +202,13 @@ function ScopedBoard({
                   : "dashboard/issues")
             }
           >
-            <ExternalLink />
-            {t(
-              "在 " + account.provider + " 新建",
-              "New on " + account.provider,
-            )}
+            {list ? <ExternalLink /> : <Plus />}
+            {!list
+              ? t("新建议题", "New issue")
+              : t(
+                  "在 " + account.provider + " 新建",
+                  "New on " + account.provider,
+                )}
           </a>
         )}
       </div>
@@ -218,23 +231,37 @@ function ScopedBoard({
           </button>
         </div>
       )}
-      <div className="row flex-wrap">
+      <div className={list ? "row flex-wrap" : "board-tools row flex-wrap"}>
         {!queue && (
           <div className="row bg-tone p-1 rounded-lg !gap-0.5">
-            {[Columns3, List].map((Icon, k) => (
+            {[Workflow, Columns3, List].map((Icon, k) => (
               <button
                 key={k}
-                onClick={() => go({ list: k ? "1" : "" })}
+                aria-pressed={k === (list ? 2 : traditional ? 1 : 0)}
+                onClick={() => go({ list: ["", "traditional", "1"][k] })}
                 className={
                   "row !gap-1.5 px-2.5 py-1 rounded-md text-[13px] " +
-                  (list === !!k ? "bg-paper shadow-xs" : "text-muted")
+                  (k === (list ? 2 : traditional ? 1 : 0)
+                    ? "bg-paper shadow-xs"
+                    : "text-muted")
                 }
               >
                 <Icon className="size-3.5" />
-                {k ? t("列表", "List") : t("看板", "Board")}
+                {
+                  [
+                    t("AI 流程", "AI workflow"),
+                    t("传统流程", "Traditional"),
+                    t("列表", "List"),
+                  ][k]
+                }
               </button>
             ))}
           </div>
+        )}
+        {!list && (
+          <span className="hint board-total">
+            {rows.length} {t("条议题", "issues")}
+          </span>
         )}
         <label className="row md:ml-auto px-3 h-9 border rounded-lg shadow-xs text-muted w-full md:w-56">
           <Search />
@@ -274,7 +301,13 @@ function ScopedBoard({
         )}
       </div>
       {areFiltersVisible && !queue && (
-        <div className="row flex-wrap justify-end">
+        <div
+          className={
+            list
+              ? "row flex-wrap justify-end"
+              : "board-filters row flex-wrap justify-end"
+          }
+        >
           {["", ...labels].map((l, k) => (
             <button
               className="btn"
@@ -323,51 +356,13 @@ function ScopedBoard({
       ) : list ? (
         <div className="space-y-2">{rows.map(card)}</div>
       ) : (
-        <div className="grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {labels.map((l, k) => {
-            const Icon = icons[k],
-              items = rows.filter(
-                (issue) => lane(issue, statesByIssue.get(key(issue))) === k,
-              );
-            return (
-              <section
-                key={k}
-                className="bg-wash rounded-xl px-2.5 pb-3 min-w-0"
-              >
-                <div className="row h-12 px-1 font-semibold gap-2.5">
-                  <Icon className={colors[k]} />
-                  {l}
-                  <span className="hint px-2 py-1 rounded-md bg-line/60">
-                    {items.length}
-                  </span>
-                  <button
-                    className="ml-auto text-muted"
-                    aria-label={t("仅显示", "Only ") + l}
-                    onClick={() => {
-                      setFilter(String(k));
-                      go({ list: "1" });
-                    }}
-                  >
-                    ···
-                  </button>
-                </div>
-                <div className="space-y-2.5">
-                  {items
-                    .sort(
-                      (a, b) =>
-                        Number(
-                          statesByIssue.get(key(b))?.status === "approval",
-                        ) -
-                        Number(
-                          statesByIssue.get(key(a))?.status === "approval",
-                        ),
-                    )
-                    .map(card)}
-                </div>
-              </section>
-            );
-          })}
-        </div>
+        <IssueLanes
+          key={String(traditional)}
+          rows={rows}
+          states={statesByIssue}
+          provider={account.provider}
+          {...{ rememberBoard, traditional }}
+        />
       )}
       {!failedAll && (
         <footer className="row justify-between flex-wrap pt-1 hint">

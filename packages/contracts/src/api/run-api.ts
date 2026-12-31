@@ -67,6 +67,21 @@ const evidence = array(
 );
 const bot = { botId: maybe(text), botVersion: maybe(integer) };
 const trace = object({
+  team: opt(
+    array(
+      object({
+        id: text,
+        template: text,
+        version: integer,
+        tools: strings,
+        skills: strings,
+        responsibility: text,
+        createdAt: text,
+        released: flag,
+        releaseReason: opt(text),
+      }),
+    ),
+  ),
   decisions: array(
     object({
       id: text,
@@ -95,6 +110,7 @@ const trace = object({
       stepId: text,
       ...bot,
       task: text,
+      memberId: opt(text),
       attemptIds: strings,
     }),
   ),

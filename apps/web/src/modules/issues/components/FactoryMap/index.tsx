@@ -3,6 +3,7 @@ import { useWorkspace } from "@/contexts/Workspace.context";
 import { attention, key, short, type State } from "@/models/Workspace.model";
 import { ArrowUpRight, ChevronRight, GitFork, Layers3 } from "lucide-react";
 import { roles, role } from "../../locales/factory";
+import FlowProgress from "../FlowProgress";
 import TeamIcon from "../TeamIcon";
 import { status } from "@/locales/workspace";
 
@@ -59,6 +60,15 @@ export default function FactoryMap({
   }
   return (
     <>
+      {states.length > 0 && (
+        <FlowProgress
+          states={history
+            .filter((item) => states.some((s) => key(s) === key(item)))
+            .concat(
+              states.filter((s) => !history.some((item) => item.id === s.id)),
+            )}
+        />
+      )}
       <section className="grid gap-5 lg:grid-cols-[1.2fr_1fr_1.1fr] items-center border-y py-5">
         <div className="flex justify-between gap-2 sm:justify-around lg:justify-between">
           {[running.length, waiting.length, repos.length].map((n, i) => (

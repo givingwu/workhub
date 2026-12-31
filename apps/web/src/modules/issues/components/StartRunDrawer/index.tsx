@@ -181,8 +181,8 @@ export default function StartRunDrawer(props: StartRunProps) {
                   )}
                   <p className="text-sm text-warn">
                     {t(
-                      "启动即允许修改 src、lib 或 packages 下最多 6 个已有 JS、TS、React、Vue 或 CSS 文件，并在适用时运行 Chromium 验收。通过后推送分支并创建含验收条件的草稿，可能触发 CI，不合并。",
-                      "Starting authorizes edits to up to six existing JS, TS, React, Vue or CSS files under src, lib or packages and Chromium checks when applicable, then a push and draft with public criteria after acceptance. CI may run. No merge.",
+                      "文档任务只允许修改已有 README.md。其他任务允许修改 src、lib 或 packages 下最多 6 个已有 JS、TS、React、Vue 或 CSS 文件，并在适用时运行 Chromium 验收。通过后推送分支并创建含验收条件的草稿，可能触发 CI，不合并。",
+                      "Documentation tasks may edit only the existing README.md. Other tasks may edit up to six existing JS, TS, React, Vue or CSS files under src, lib or packages and Chromium checks when applicable, then a push and draft with public criteria after acceptance. CI may run. No merge.",
                     )}
                   </p>
                 </section>

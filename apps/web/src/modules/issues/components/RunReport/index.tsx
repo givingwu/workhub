@@ -1,7 +1,7 @@
 import SkillEvidence from "../SkillEvidence";
 import VisualReport from "../VisualReport";
 import { useState, useRef } from "react";
-import { Download } from "lucide-react";
+import { CircleDashed, Download, FileSearch } from "lucide-react";
 import type { Run, T } from "@/models/Workspace.model";
 import { exportReport } from "../../utils/export-report.util";
 import CriterionEvidence from "../CriterionEvidence";
@@ -92,7 +92,56 @@ function ExecutionReport({ run, t }: { run: Run; t: T }) {
   const rows = run.report;
   if (!rows?.length)
     return (
-      <p>{t("此运行未记录验收报告。", "No report recorded for this run.")}</p>
+      <section className="grid gap-4 md:grid-cols-[2fr_3fr]">
+        <div className="panel">
+          <h2>{t("验收条件", "Acceptance criteria")}</h2>
+          {run.criteria.map((criterion, i) => (
+            <div
+              className="flex gap-3 items-start rounded-xl bg-tone p-4"
+              key={i}
+            >
+              <CircleDashed className="text-warn mt-1" />
+              <div>
+                {criterion}
+                <p className="hint mt-1">
+                  {t("尚无报告结果", "No result recorded")}
+                </p>
+              </div>
+            </div>
+          ))}
+          {!run.criteria.length && (
+            <p className="hint">
+              {t("没有记录验收条件", "No criteria recorded")}
+            </p>
+          )}
+        </div>
+        <div className="panel">
+          <h2 className="row">
+            <FileSearch />
+            {t("验收进度", "Verification progress")}
+          </h2>
+          <p>
+            {t("此运行未记录验收报告。", "No report recorded for this run.")}
+          </p>
+          {run.pending && (
+            <p className="text-warn">
+              {t(
+                "请先在执行记录中处理审批。",
+                "Review the pending approval in run details.",
+              )}
+            </p>
+          )}
+          {run.events.slice(-3).map((event, i) => (
+            <div key={i} className="row border-t pt-3">
+              <b>{event.step}</b>
+              {event.summary}
+              <time className="hint ml-auto">
+                {new Date(event.at).toLocaleTimeString()}
+              </time>
+            </div>
+          ))}
+        </div>
+      </section>
     );
   const labels: Record<string, string> = {
     pass: t("通过", "Passed"),

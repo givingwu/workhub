@@ -43,14 +43,14 @@ export default function Factory() {
             onClick={() => go({ view: "factory", repo: "" })}
           >
             <ChevronLeft />
-            {t("工厂总览", "Factory Map")}
+            {t("工厂总览", "Project overview")}
           </button>
         )}
         <div className="mr-auto min-w-0">
           <h1 className="row flex-wrap">
             {live
               ? short(repo) || t("实时工作台", "Live Workspace")
-              : t("工厂总览", "Factory Map")}
+              : t("工厂总览", "Project overview")}
             {demo && (
               <span className="hint rounded-md border px-1.5 py-0.5 tracking-normal">
                 Demo
@@ -63,6 +63,9 @@ export default function Factory() {
               : "Your AI engineering team, at work."}
           </p>
         </div>
+        <button className="btn" onClick={() => go({ view: "board", repo })}>
+          {t("议题看板", "Issue Board")}
+        </button>
         {!live && (
           <button
             className="btn"

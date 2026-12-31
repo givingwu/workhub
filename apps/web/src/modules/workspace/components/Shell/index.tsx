@@ -1,3 +1,5 @@
+import "./studio.css";
+import ProviderLogo from "../ProviderLogo";
 import { Skeleton } from "@/components/Skeleton";
 import {
   type Go,
@@ -26,7 +28,11 @@ import {
 } from "@tanstack/react-router";
 import { Button } from "@/components/ui/Button";
 import {
+  CircleUserRound,
   Bot,
+  Brain,
+  Library,
+  GitBranch,
   CircleDot,
   FolderGit2,
   LayoutGrid,
@@ -110,6 +116,21 @@ function Shell({
     number = Number(q.get("issue")),
     view = q.get("view") || "board";
   const local = account?.provider === "Local";
+  const compact =
+    (!!number && ["map", "acceptance"].includes(q.get("tab") || "")) ||
+    (!local && !number && view === "board" && !!repo && !q.has("list"));
+  const [expanded, setExpanded] = useState(false);
+  const studio =
+    !local &&
+    (number
+      ? ["map", "acceptance"].includes(q.get("tab") || "")
+      : view === "board" && q.get("list") !== "1");
+  const sidebarOpen = compact ? expanded : show;
+  function toggleSidebar() {
+    if (compact || (studio && innerWidth >= 1181 && show))
+      setExpanded(!expanded);
+    else setShow(!show);
+  }
   const [actionError, setError] = useState("");
   const go: Go = (data, replace = false) => {
     const p = new URLSearchParams(q);
@@ -122,6 +143,7 @@ function Shell({
     });
     setError("");
     if (innerWidth < 900) setShow(false);
+    setExpanded(false);
   };
   const home = (view = "", repo = "") =>
     go({ view, repo, issue: "", run: "", tab: "", start: "", from: "" });
@@ -142,7 +164,10 @@ function Shell({
         e.preventDefault();
         input.current?.focus();
       }
-      if (e.key === "Escape" && innerWidth < 900) setShow(false);
+      if (e.key === "Escape") {
+        setExpanded(false);
+        if (innerWidth < 900) setShow(false);
+      }
     };
     window.addEventListener("popstate", pop);
     window.addEventListener("keydown", shortcut);
@@ -268,7 +293,7 @@ function Shell({
       local ? t("本地仓库", "Local repositories") : t("议题", "Issues"),
       local ? FolderGit2 : CircleDot,
     ],
-    ["factory", t("工厂总览", "Factory Map"), LayoutGrid],
+    ["factory", t("工厂总览", "Project overview"), LayoutGrid],
     ["live", t("实时工作台", "Live Workspace"), MonitorPlay],
     ["attention", t("需要你", "Needs You"), Inbox],
     ["bots", "Bots", Bot],
@@ -352,14 +377,18 @@ function Shell({
     },
   };
   return (
-    <div className="flex min-h-dvh">
+    <div
+      className="flex min-h-dvh"
+      data-studio={studio}
+      data-expanded={expanded}
+    >
       <WorkspaceSidebar
         {...{
           signedIn,
           t,
           view,
           repo,
-          show,
+          show: sidebarOpen,
           busy,
           home,
           changeAccount,
@@ -368,24 +397,127 @@ function Shell({
         }}
         all={q.has("all")}
         attentionCount={statesPending ? undefined : todo.length}
-        close={() => setShow(false)}
+        close={() => {
+          setShow(false);
+          setExpanded(false);
+        }}
       />
+      {!sidebarOpen && !local && (
+        <nav
+          aria-label="Workhub"
+          className="sticky top-0 h-dvh hidden min-[900px]:flex flex-col gap-3 p-2 bg-wash border-r"
+        >
+          {(
+            [
+              [Bot, "Bots", () => home("bots")],
+              [LayoutGrid, t("议题", "Issues"), () => home("board", repo)],
+              [
+                Brain,
+                "Brains",
+                () =>
+                  go({
+                    view: "settings",
+                    tab: "brains",
+                    issue: "",
+                    run: "",
+                    start: "",
+                    from: "",
+                  }),
+              ],
+              [
+                Library,
+                "Skills",
+                () =>
+                  go({
+                    view: "bots",
+                    tab: "skills",
+                    issue: "",
+                    run: "",
+                    start: "",
+                    from: "",
+                  }),
+              ],
+              [GitBranch, t("仓库", "Repositories"), toggleSidebar],
+            ] as const
+          ).map(([Icon, label, action]) => (
+            <button
+              key={label}
+              title={label}
+              aria-label={label}
+              className={
+                "rounded-lg p-3 " +
+                (Icon === LayoutGrid && view === "board"
+                  ? "bg-tone"
+                  : "text-muted")
+              }
+              onClick={action}
+            >
+              <Icon className="size-5" />
+            </button>
+          ))}
+          <button
+            title={t("设置", "Settings")}
+            className="mt-auto p-3"
+            onClick={() => home("settings")}
+          >
+            <Settings />
+          </button>
+          {studio && (
+            <button title={account?.login} onClick={toggleSidebar}>
+              <CircleUserRound />
+            </button>
+          )}
+        </nav>
+      )}
       <main className="flex-1 min-w-0">
         <header className="h-14 row px-3 md:px-6 border-b">
-          <button aria-label="Sidebar" onClick={() => setShow(!show)}>
+          <button aria-label="Sidebar" onClick={toggleSidebar}>
             <PanelLeft />
+            {studio && (
+              <svg
+                className="studio-logo"
+                viewBox="0 0 32 32"
+                aria-hidden="true"
+              >
+                <circle cx="16" cy="16" r="15" fill="currentColor" />
+                <path
+                  d="M15 8l3 5m2-8 3 5"
+                  stroke="var(--wash)"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              </svg>
+            )}
           </button>
+          {(!sidebarOpen || studio) && (
+            <b className="hidden md:block text-lg">Workhub</b>
+          )}
           <span className="border-l h-4 mx-1" />
           <button
-            className="truncate text-[13px] font-medium"
-            onClick={() =>
-              home(
-                "board",
-                number && q.get("from") !== "*" ? q.get("from") || "" : "",
-              )
+            className="studio-project truncate text-[13px] font-medium"
+            data-empty={!repo}
+            onClick={
+              compact
+                ? toggleSidebar
+                : () =>
+                    home(
+                      "board",
+                      number && q.get("from") !== "*"
+                        ? q.get("from") || ""
+                        : "",
+                    )
             }
           >
-            {(local ? projectLabel(repo) : short(repo)) ||
+            {studio && repo && (
+              <ProviderLogo gh={account?.provider === "GitHub"} />
+            )}
+            {(studio && repo
+              ? repo
+              : local
+                ? projectLabel(repo)
+                : compact
+                  ? repo
+                  : short(repo)) ||
               nav.find((n) => n[0] === view && view !== "board")?.[1] ||
               t("所有项目", "All projects")}
           </button>
@@ -414,9 +546,11 @@ function Shell({
               ref={input}
               className="bg-transparent w-full border-0 shadow-none text-[13px] px-0 py-1.5"
               placeholder={
-                local
-                  ? t("搜索仓库", "Search repositories")
-                  : t("搜索或粘贴链接…", "Search or paste link…")
+                studio
+                  ? t("搜索", "Search")
+                  : local
+                    ? t("搜索仓库", "Search repositories")
+                    : t("搜索或粘贴链接…", "Search or paste link…")
               }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -496,6 +630,13 @@ function Shell({
             )}
           </WorkspaceContext>
         </div>
+        {studio && (
+          <div className="studio-status">
+            {account?.provider} ·{" "}
+            {signedIn.demo ? t("模拟演示", "Demo") : account?.login}{" "}
+            {number > 0 && <span> · #{number}</span>}
+          </div>
+        )}
       </main>
     </div>
   );

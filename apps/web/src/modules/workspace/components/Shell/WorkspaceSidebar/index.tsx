@@ -79,6 +79,8 @@ export function WorkspaceSidebar({
   const navButton = ([id, label, Icon]: (typeof nav)[number]) => (
     <button
       key={id}
+      title={label}
+      data-view={id}
       className={"nav " + (view === id ? "bg-tone font-medium" : "")}
       onPointerEnter={() => void router.preloadRoute({ to: viewPath(id) })}
       onFocus={() => void router.preloadRoute({ to: viewPath(id) })}
@@ -114,7 +116,7 @@ export function WorkspaceSidebar({
           {t("工作区", "Workspace")}
           {signedIn.demo ? " · Demo" : ""}
         </div>
-        <div className="space-y-1">
+        <div className="studio-nav space-y-1">
           {nav.slice(0, local ? 1 : -1).map(navButton)}
         </div>
         <div className="row justify-between border-t mt-5 pt-4 px-2.5 mb-2 hint">
@@ -144,7 +146,7 @@ export function WorkspaceSidebar({
             {local ? account.login : account.provider}
           </span>
         </button>
-        <div className="overflow-y-auto grow">
+        <div className="studio-repos overflow-y-auto grow">
           {!fold && (
             <>
               {projects
@@ -154,7 +156,8 @@ export function WorkspaceSidebar({
                     title={p}
                     key={p}
                     className={
-                      "nav !pl-7 mt-1.5 " + (repo === p ? "bg-tone" : "")
+                      "nav project-shortcut mt-1.5 " +
+                      (repo === p ? "bg-tone" : "")
                     }
                     onFocus={() => warm(p)}
                     onMouseEnter={() => warm(p)}

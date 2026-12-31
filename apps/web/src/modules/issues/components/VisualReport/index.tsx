@@ -1,11 +1,9 @@
+import { useVisualReport } from "../../hooks/visual-report.hook";
 import EvidenceComparison from "../EvidenceComparison";
 import { useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import { Skeleton } from "@/components/Skeleton";
 import type { Run, T } from "@/models/Workspace.model";
-import { rpc } from "@/services/WorkhubApi.service";
-import { parseVisualReport } from "../../utils/visual-report.util";
 
 export default function VisualReport({
   owner,
@@ -19,28 +17,7 @@ export default function VisualReport({
   const [filter, setFilter] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const [zoom, setZoom] = useState({ src: "", alt: "" });
-  const { repo, number } = run.issue;
-  const query = useQuery({
-    queryKey: ["visualReport", owner, run.id, run.visualReportVersion],
-    queryFn: async ({ signal }) => {
-      const data = await rpc.visualReport(
-        { owner, repo, number, id: run.id },
-        signal,
-      );
-      if (
-        data.archiveVersion &&
-        data.archiveVersion !== run.visualReportVersion
-      )
-        throw Error("Report snapshot changed");
-      return {
-        ...parseVisualReport(data.html),
-        archived: !!data.archiveVersion,
-      };
-    },
-    retry: false,
-    staleTime: 60000,
-    gcTime: 60000,
-  });
+  const query = useVisualReport(owner, run);
   if (query.isPending) return <Skeleton />;
   if (query.isError)
     return (

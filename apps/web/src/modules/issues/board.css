@@ -1,0 +1,54 @@
+@import "./lanes-base.css";
+@import "./components/IssueLanes/lanes.css";
+@import "./components/FactoryRoom/room.css";
+@import "./components/EvidenceDesk/evidence.css";
+@media (max-width: 1180px) {
+  .issue-lanes,
+  .task-lanes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .work-lane {
+    min-height: 115px;
+  }
+  .session-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 840px) {
+  .factory-room {
+    display: block;
+  }
+  .room-context {
+    border: 0;
+    padding: 0 0 18px;
+  }
+  .issue-lanes,
+  .task-lanes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 570px) {
+  .issue-lanes,
+  .task-lanes,
+  .session-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .work-lane {
+    min-height: 0;
+  }
+  .work-lane:has(h2:only-child) {
+    display: none;
+  }
+  .issue-summary {
+    gap: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-task:hover,
+  .lane-card:hover article {
+    transform: translateY(-2px);
+  }
+  .lane-card:active article {
+    transform: rotate(-1deg);
+  }
+}
