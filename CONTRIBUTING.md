@@ -48,6 +48,13 @@ Keep changes focused. Explain what a user can now do, which checks you ran and a
 
 ## Commits and release notes
 
+Before your first commit in a new clone, run `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT`. Both names and email addresses will be public. GitHub [matches commits by email](https://docs.github.com/en/pull-requests/how-tos/commit-changes/troubleshooting-commits). To keep your personal address private, copy your GitHub `noreply` address from [email settings](https://github.com/settings/emails) and set it for this clone.
+
+```sh
+git config --local user.name "Your name"
+git config --local user.email "YOUR_GITHUB_NOREPLY_ADDRESS"
+```
+
 Use Conventional Commits, for example `feat(issues): export acceptance reports` or `fix(runner): stop on a stale draft`. Lefthook runs Commitlint on the actual commit message. Run `pnpm hooks:install` after pulling hook changes. CI checks the commit range on pull requests and pushes to main.
 
 1. Run `pnpm changeset` for a user-facing change. Choose the workspaces you touched and describe the effect on users. For an internal change with no release impact, use `pnpm changeset --empty`.
