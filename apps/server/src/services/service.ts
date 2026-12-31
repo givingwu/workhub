@@ -353,7 +353,7 @@ export function createDispatch(
     check(r, "ACCESS");
     if (action === "visualReport") {
       check(live && "flowId" in r, "ACCESS");
-      return { html: await live.visualReport(r) };
+      return live.visualReportData(r);
     }
     const token = "token" in b ? b.token : undefined;
     await flow.action(r, action, token, b);

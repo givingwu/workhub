@@ -1,3 +1,4 @@
+import { basename } from "node:path";
 import { terminals } from "@workhub/contracts";
 import type { Storage } from "@workhub/database/store";
 import { check } from "@workhub/providers";
@@ -30,11 +31,15 @@ export async function ensureReport(service: ReportSource, r: StoredRun) {
 }
 export async function visualReport(service: ReportSource, r: StoredRun) {
   if (await reportVersion(service.root, r.id))
-    return readVisualReport(service.root, r.id);
+    return { html: await readVisualReport(service.root, r.id) };
   check(
     r.autoReport &&
       terminals.has(service.storage.get(r.flowId)?.status ?? "running"),
     "ACCESS",
   );
-  return readVisualReport(await ensureReport(service, r), r.id);
+  const dir = await ensureReport(service, r);
+  return {
+    html: await readVisualReport(dir, r.id),
+    archiveVersion: basename(dir),
+  };
 }

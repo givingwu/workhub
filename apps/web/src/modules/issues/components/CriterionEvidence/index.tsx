@@ -1,3 +1,5 @@
+import { compareChecks } from "../EvidenceComparison/comparison";
+import EvidenceComparison from "../EvidenceComparison";
 import type { Run, T } from "@/models/Workspace.model";
 
 type CriterionEvidenceProps = {
@@ -11,6 +13,9 @@ export default function CriterionEvidence({
   labels,
   t,
 }: CriterionEvidenceProps) {
+  const displayed = new Set(
+    compareChecks(row).flatMap(({ before, current }) => [before, current]),
+  );
   return (
     <article className="panel space-y-3">
       <h3 className="font-semibold">
@@ -26,32 +31,25 @@ export default function CriterionEvidence({
           {t("未记录操作步骤", "No procedure recorded")} {row.checks.join(", ")}
         </p>
       )}
-      {row.observations.map((observation) => (
-        <details key={observation.id} className="border-t pt-2">
-          <summary className="cursor-pointer">
-            <span className={observation.passed ? "text-good" : "text-bad"}>
-              {observation.passed ? labels.pass : labels.fail}
-            </span>{" "}
-            ·{" "}
-            {observation.before
-              ? t("修改前", "Baseline")
-              : observation.current
-                ? t("当前", "Current")
-                : t("历史", "Prior")}{" "}
-            · {observation.check} · {t("退出码", "Exit")}{" "}
-            {observation.exit ?? "—"}
-          </summary>
-          <p className="hint">
-            {observation.at} · {observation.attempt} · {observation.id}
-          </p>
-          <p className="hint">
-            {observation.tree} · {observation.artifacts.join(", ")}
-          </p>
-          <pre className="whitespace-pre-wrap">
-            {observation.output || t("没有输出", "No output")}
-          </pre>
-        </details>
-      ))}
+      <EvidenceComparison row={row} t={t} />
+      {row.observations
+        .filter((o) => !displayed.has(o))
+        .map((observation) => (
+          <details key={observation.id} className="border-t pt-2">
+            <summary>
+              {t("历史", "Prior")} · {observation.check} ·{" "}
+              {observation.passed ? labels.pass : labels.fail} ·{" "}
+              {observation.at}
+            </summary>
+            <p className="hint">
+              {observation.attempt} · {observation.id} · {observation.tree} ·{" "}
+              {observation.artifacts.join(", ")}
+            </p>
+            <pre className="whitespace-pre-wrap">
+              {observation.output || t("没有输出", "No output")}
+            </pre>
+          </details>
+        ))}
       {row.manual?.map((manual, i) => (
         <p key={i} className="hint">
           {t("人工观察", "Manual observation")} · {manual.at} ·{" "}

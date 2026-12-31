@@ -210,7 +210,10 @@ export const contracts = {
     }),
     output: object(previewFields),
   },
-  visualReport: { input: body(start), output: object({ html: required }) },
+  visualReport: {
+    input: body(start),
+    output: object({ html: required, archiveVersion: opt(text) }),
+  },
   start: { input: body(start), output: run },
   approve: { input: decision, output: empty },
   reject: { input: decision, output: empty },

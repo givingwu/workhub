@@ -1,3 +1,4 @@
+import EvidenceComparison from "../EvidenceComparison";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -21,11 +22,21 @@ export default function VisualReport({
   const { repo, number } = run.issue;
   const query = useQuery({
     queryKey: ["visualReport", owner, run.id, run.visualReportVersion],
-    queryFn: async ({ signal }) =>
-      parseVisualReport(
-        (await rpc.visualReport({ owner, repo, number, id: run.id }, signal))
-          .html,
-      ),
+    queryFn: async ({ signal }) => {
+      const data = await rpc.visualReport(
+        { owner, repo, number, id: run.id },
+        signal,
+      );
+      if (
+        data.archiveVersion &&
+        data.archiveVersion !== run.visualReportVersion
+      )
+        throw Error("Report snapshot changed");
+      return {
+        ...parseVisualReport(data.html),
+        archived: !!data.archiveVersion,
+      };
+    },
     retry: false,
     staleTime: 60000,
     gcTime: 60000,
@@ -50,6 +61,11 @@ export default function VisualReport({
       </div>
     );
   const { title, context, summary, cards } = query.data;
+  function zoomImage(src: string, alt: string) {
+    setZoom({ src, alt });
+    dialog.current?.showModal();
+  }
+  const rows = new Map(run.report?.map((row) => [row.id, row]));
   const filters = [
     ["", t("全部对比", "All")],
     ["focus", t("重点", "Highlights")],
@@ -103,87 +119,104 @@ export default function VisualReport({
           {t("没有符合条件的场景。", "No matching scenarios.")}
         </p>
       )}
-      {visible.map((card) => (
-        <article key={card.name} className="panel space-y-3">
-          <div className="row flex-wrap">
-            <h2>{card.name}</h2>
-            <strong
-              className={
-                card.status === "通过"
-                  ? "text-good"
-                  : card.status === "失败"
-                    ? "text-bad"
-                    : "text-warn"
-              }
-            >
-              {card.status}
-            </strong>
-            {card.url && (
-              <a
-                className="text-info ml-auto"
-                href={card.url}
-                target="_blank"
-                rel="noopener noreferrer"
+      {visible.map((card) => {
+        const row = query.data.archived
+          ? rows.get(card.name.split(/\s/)[0])
+          : undefined;
+        return (
+          <article key={card.name} className="panel space-y-3">
+            <div className="row flex-wrap">
+              <h2>{card.name}</h2>
+              <strong
+                className={
+                  card.status === "通过"
+                    ? "text-good"
+                    : card.status === "失败"
+                      ? "text-bad"
+                      : "text-warn"
+                }
               >
-                {t("打开页面 ↗", "Open page ↗")}
-              </a>
-            )}
-          </div>
-          {card.review && <aside className="text-warn">{card.review}</aside>}
-          <p className="whitespace-pre-wrap">{card.steps}</p>
-          <p className="text-muted">{card.expected}</p>
-          <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
-            {card.sections.map((section) => (
-              <div
-                key={section.label}
-                className="rounded-lg bg-wash p-3 flex flex-col gap-2"
-              >
-                <p className="whitespace-pre-wrap">
-                  <b className="mr-2">{section.label}</b>
-                  {section.description}
-                </p>
-                {section.image && (
-                  <button
-                    type="button"
-                    className="mt-auto cursor-zoom-in"
-                    onClick={() => {
-                      setZoom({
-                        src: section.image!,
-                        alt: card.name + " · " + section.label,
-                      });
-                      dialog.current?.showModal();
-                    }}
+                {card.status}
+              </strong>
+              {card.url && (
+                <a
+                  className="text-info ml-auto"
+                  href={card.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("打开页面 ↗", "Open page ↗")}
+                </a>
+              )}
+            </div>
+            {card.review && <aside className="text-warn">{card.review}</aside>}
+            <p className="whitespace-pre-wrap">{card.steps}</p>
+            <p className="text-muted">{card.expected}</p>
+            {row?.checks.length === 1 &&
+            row.observations.filter((o) => o.before).length <= 1 &&
+            row.observations.filter((o) => o.current && !o.before).length <=
+              1 ? (
+              <EvidenceComparison
+                row={row}
+                t={t}
+                images={card.sections.map((s) => s.image)}
+                zoom={zoomImage}
+              />
+            ) : (
+              <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))]">
+                {card.sections.map((section) => (
+                  <div
+                    key={section.label}
+                    className="rounded-lg bg-wash p-3 flex flex-col gap-2"
                   >
-                    <img
-                      alt={card.name + " · " + section.label}
-                      className="w-full max-h-80 rounded border object-contain"
-                      src={section.image}
-                    />
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-          {card.video && (
-            <video
-              src={card.video}
-              controls
-              preload="metadata"
-              className="max-h-[75vh]"
-            />
-          )}
-          {card.history.length > 0 && (
-            <details>
-              <summary>{card.summary}</summary>
-              <ol className="list-decimal pl-5 mt-2 space-y-2">
-                {card.history.map((item) => (
-                  <li key={item}>{item}</li>
+                    <p className="whitespace-pre-wrap">
+                      <b className="mr-2">{section.label}</b>
+                      {section.description}
+                    </p>
+                    {section.image && (
+                      <button
+                        type="button"
+                        className="mt-auto cursor-zoom-in"
+                        onClick={() => {
+                          setZoom({
+                            src: section.image!,
+                            alt: card.name + " · " + section.label,
+                          });
+                          dialog.current?.showModal();
+                        }}
+                      >
+                        <img
+                          alt={card.name + " · " + section.label}
+                          className="w-full max-h-80 rounded border object-contain"
+                          src={section.image}
+                        />
+                      </button>
+                    )}
+                  </div>
                 ))}
-              </ol>
-            </details>
-          )}
-        </article>
-      ))}
+              </div>
+            )}
+            {card.video && (
+              <video
+                src={card.video}
+                controls
+                preload="metadata"
+                className="max-h-[75vh]"
+              />
+            )}
+            {card.history.length > 0 && (
+              <details>
+                <summary>{card.summary}</summary>
+                <ol className="list-decimal pl-5 mt-2 space-y-2">
+                  {card.history.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ol>
+              </details>
+            )}
+          </article>
+        );
+      })}
       <dialog
         ref={dialog}
         aria-label={zoom.alt}

@@ -94,7 +94,10 @@ export class FlowService {
   ensureReport(r: StoredRun) {
     return ensureReport(this, r);
   }
-  visualReport(r: StoredRun) {
+  async visualReport(r: StoredRun) {
+    return (await this.visualReportData(r)).html;
+  }
+  visualReportData(r: StoredRun) {
     return visualReport(this, r);
   }
   saveDelivery(r: StoredRun, patch: Delivery) {
