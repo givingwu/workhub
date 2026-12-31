@@ -143,6 +143,11 @@ export default function BotEditor({
                     key={b.id}
                   >
                     <div className="row flex-wrap text-xs border-b pb-3">
+                      <span className="hint">
+                        {b === builtin
+                          ? t("内置", "Built-in")
+                          : t("自定义", "Custom")}
+                      </span>
                       {bindings[role] === b.id && b.enabled ? (
                         <span className="rounded-md px-2 py-1 text-good bg-good/10">
                           {t("默认成员", "Default member")}

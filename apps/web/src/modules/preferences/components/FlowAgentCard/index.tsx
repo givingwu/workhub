@@ -60,8 +60,8 @@ export default function FlowAgentCard({
           <h2>FlowAgent</h2>
           <p className="hint">
             {t(
-              "只读调度 · 分派任务并核对验收证据",
-              "Read-only coordinator · Assigns work and checks evidence",
+              "自动组队 · 按任务选择可用 Bot 并核对验收证据",
+              "Automatic team formation · Selects available bots and checks evidence",
             )}
           </p>
         </div>
