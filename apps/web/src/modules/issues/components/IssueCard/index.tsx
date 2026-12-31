@@ -1,3 +1,4 @@
+import { decision } from "../../locales/factory";
 import { status } from "@/locales/workspace";
 import {
   lane,
@@ -54,7 +55,12 @@ export default function IssueCard({
       view: queue ? "attention" : undefined,
       run: action && laneIndex !== 2 ? runState?.id : undefined,
       start: action && laneIndex === 2 ? "1" : undefined,
-      tab: action && runState && laneIndex !== 2 ? "runs" : undefined,
+      tab:
+        action && runState && laneIndex !== 2
+          ? queue && runState.status === "review"
+            ? "acceptance"
+            : "runs"
+          : undefined,
     },
     onClick: (event: React.MouseEvent) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -143,6 +149,16 @@ export default function IssueCard({
         <Icon className="size-3.5" />
         {status(runState, t)}
       </span>
+      {queue && runState && (
+        <p className="text-[13px] text-muted lg:row-start-2 lg:col-span-full border-t pt-2">
+          {runState.assignedBot && (
+            <strong className="block truncate">
+              FlowAgent → {runState.assignedBot}
+            </strong>
+          )}
+          {decision(runState, t)}
+        </p>
+      )}
       <div className="row justify-between text-xs min-w-0">
         <span
           className="relative row !gap-1.5 text-muted min-w-0"

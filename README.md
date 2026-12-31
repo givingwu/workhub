@@ -20,6 +20,10 @@ pnpm build
 pnpm demo
 ```
 
+Open [Factory Map](http://127.0.0.1:4318/#/factory) after connecting GitHub or GitLab. Select a project or open **Live Workspace** to follow issues across stages. Up to four monitors show code changes, built-in browser check frames, and test progress. The caret replays saved diffs and the pointer marks the target measured before each click. The activity strip shows the phase, observed tool calls and time since the last update. Click to expand, switch views, pause playback or step through recent frames. Escape returns to the board. Pausing playback leaves execution running. **Needs You** opens individual approvals and results. The demo uses simulated runs.
+
+Expand a monitor to open **Skills Activity**. Filter automatic loads, active lookups and evidenced use by clicking the counters. Ordinary checkboxes and radio buttons remain visible in previews. Mark sensitive controls or their containers with `data-private` or `data-sensitive`.
+
 Open [the demo](http://127.0.0.1:4318), choose GitHub and find **payments-web #248**. The issue asks the app to remember a selected currency after a refresh. Start a run, review the preview and confirm. When the agent asks to write, approve once. Open **Changes** to inspect the patch.
 
 The demo uses simulated runs and reports. Restart the server to reset it.

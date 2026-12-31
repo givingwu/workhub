@@ -91,9 +91,40 @@ export class Demo extends LocalRunner {
         tree: "2ec1aa4",
         revision: 0,
         status,
-        step: k === 4 ? "review" : "check",
+        step:
+          status === "approval"
+            ? "fix"
+            : k === 4
+              ? "review"
+              : k === 5
+                ? "fix"
+                : "check",
         diff: "",
       });
+      if (status === "running" || status === "review") {
+        r.events.push(
+          {
+            step: "research",
+            summary:
+              k === 4
+                ? "定位退款说明入口"
+                : k === 5
+                  ? "定位付款方式选择器"
+                  : "核对重复请求路径",
+            at: r.started,
+          },
+          {
+            step: r.step,
+            summary:
+              k === 4
+                ? "检查限额边界文案"
+                : k === 5
+                  ? "接入银行转账选项"
+                  : "等待复核幂等断言",
+            at: new Date(Date.parse(r.started) + 15000).toISOString(),
+          },
+        );
+      }
       if (status === "approval") {
         r.events.push({
           step: "fix",

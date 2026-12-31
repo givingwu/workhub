@@ -92,7 +92,7 @@ export function WorkspaceSidebar({
         </span>
       )}
       {id === "attention" && !!attentionCount && (
-        <span className="ml-auto px-2 py-0.5 rounded-md bg-line/70 text-xs">
+        <span className="ml-auto px-2 py-0.5 rounded-md bg-orange-500/15 text-warn text-xs font-semibold">
           {attentionCount}
         </span>
       )}
@@ -115,7 +115,7 @@ export function WorkspaceSidebar({
           {signedIn.demo ? " · Demo" : ""}
         </div>
         <div className="space-y-1">
-          {nav.slice(0, local ? 1 : 3).map(navButton)}
+          {nav.slice(0, local ? 1 : -1).map(navButton)}
         </div>
         <div className="row justify-between border-t mt-5 pt-4 px-2.5 mb-2 hint">
           {t("项目", "Projects")}

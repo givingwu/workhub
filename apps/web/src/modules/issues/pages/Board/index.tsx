@@ -106,7 +106,7 @@ function ScopedBoard({
     initialBatches: saved?.batches,
   });
   const labels = [
-    t("待处理", "Needs attention"),
+    queue ? t("需要你", "Needs You") : t("待处理", "Needs attention"),
     t("进行中", "In progress"),
     t("待开始", "To start"),
     t("已关闭", "Closed"),
@@ -133,6 +133,12 @@ function ScopedBoard({
       (!filter ||
         lane(issue, statesByIssue.get(key(issue))) === Number(filter)),
   );
+  if (queue)
+    rows.sort(
+      (a, b) =>
+        Number(statesByIssue.get(key(b))?.status === "approval") -
+        Number(statesByIssue.get(key(a))?.status === "approval"),
+    );
   const next = sources.find((p) => batches[p]?.more && !batches[p]?.error);
   const failed = sources.filter((p) => batches[p]?.error);
   const waiting = pending || (loading && !repo && !queue);
@@ -193,6 +199,25 @@ function ScopedBoard({
           </a>
         )}
       </div>
+      {queue && (
+        <div className="row flex-wrap rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 text-warn">
+          <CircleAlert />{" "}
+          <strong>
+            {todo.filter((s) => s.status === "approval").length}{" "}
+            {t("项待审批", "awaiting approval")}
+          </strong>
+          <span className="text-ink">
+            {todo.filter((s) => s.status !== "approval").length}{" "}
+            {t("项结果待查看", "results to inspect")}
+          </span>
+          <button
+            className="btn ml-auto text-ink"
+            onClick={() => go({ view: "live", repo: "" })}
+          >
+            {t("实时工作台", "Live Workspace")}
+          </button>
+        </div>
+      )}
       <div className="row flex-wrap">
         {!queue && (
           <div className="row bg-tone p-1 rounded-lg !gap-0.5">

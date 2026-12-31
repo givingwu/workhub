@@ -21,6 +21,8 @@ export function useWorkspace() {
 }
 const screens = {
   board: "/",
+  factory: "/factory",
+  live: "/live",
   attention: "/attention",
   bots: "/bots",
   settings: "/settings",
@@ -34,7 +36,8 @@ export function queryFor(path: string, search: Search, issue?: string) {
   const q = new URLSearchParams(search);
   if (issue) {
     q.set("issue", issue);
-    if (q.get("view") !== "attention") q.delete("view");
+    if (!["attention", "live", "factory"].includes(q.get("view") || ""))
+      q.delete("view");
   } else {
     q.delete("issue");
     q.set(
@@ -50,7 +53,9 @@ export function destination(q: URLSearchParams) {
   const { view, issue, ...search } = routeSearch.parse(Object.fromEntries(q));
   if (issue) {
     const detailSearch: Search =
-      view === "attention" ? { ...search, view } : search;
+      view && ["attention", "live", "factory"].includes(view)
+        ? { ...search, view }
+        : search;
     return {
       to: "/issues/$number" as const,
       params: { number: issue },

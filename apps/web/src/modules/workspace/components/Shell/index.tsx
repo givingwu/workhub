@@ -29,6 +29,8 @@ import {
   Bot,
   CircleDot,
   FolderGit2,
+  LayoutGrid,
+  MonitorPlay,
   Globe,
   Inbox,
   Link2,
@@ -178,8 +180,9 @@ function Shell({
     queryFn: ({ signal }) => api.states(signal),
     refetchInterval: 15000,
   });
+  const [disconnected, setDisconnected] = useState(false);
   useEffect(() => {
-    if (owner) return watchRuns();
+    if (owner) return watchRuns(setDisconnected);
   }, [owner]);
   const {
     busy,
@@ -265,7 +268,9 @@ function Shell({
       local ? t("本地仓库", "Local repositories") : t("议题", "Issues"),
       local ? FolderGit2 : CircleDot,
     ],
-    ["attention", t("待处理", "Needs attention"), Inbox],
+    ["factory", t("工厂总览", "Factory Map"), LayoutGrid],
+    ["live", t("实时工作台", "Live Workspace"), MonitorPlay],
+    ["attention", t("需要你", "Needs You"), Inbox],
     ["bots", "Bots", Bot],
     ["settings", t("设置", "Settings"), Settings],
   ] as const;
@@ -279,6 +284,8 @@ function Shell({
   ].reverse();
   const todo = latest.filter(attention);
   const activity = view === "settings" && q.get("tab") === "activity";
+  const needsStates =
+    activity || ["attention", "factory", "live"].includes(view);
   const context: Workspace = {
     board: {
       t,
@@ -390,7 +397,11 @@ function Shell({
             onSubmit={(e) => {
               e.preventDefault();
               if (!local && search.includes("://")) resolve();
-              else home("board", repo);
+              else if (
+                !["factory", "live", "attention"].includes(view) ||
+                number
+              )
+                home("board", repo);
             }}
           >
             {resolving ? (
@@ -443,6 +454,14 @@ function Shell({
               </button>
             </div>
           )}
+          {needsStates && !number && disconnected && !stateError && (
+            <p role="status" className="text-warn">
+              {t(
+                "实时连接中断，正在重连。运行状态仍会定时刷新。",
+                "Live updates disconnected. Reconnecting while periodic refresh continues.",
+              )}
+            </p>
+          )}
           {stateError && (
             <div role="alert" className="panel text-bad">
               {t("无法刷新运行状态", "Run status unavailable")} ·{" "}
@@ -453,16 +472,15 @@ function Shell({
             </div>
           )}
           <WorkspaceContext value={context} key={signedIn.owner}>
-            {(activity || view === "attention") && !number && statesPending ? (
+            {needsStates && !number && statesPending ? (
               <Skeleton kind="list" />
             ) : !number &&
               ((view === "board" &&
                 !repo &&
                 projectError &&
                 !projects.length) ||
-                ((activity || view === "attention") &&
-                  stateError &&
-                  !states.length)) ? null : local && view !== "settings" ? (
+                (needsStates && stateError && !states.length)) ? null : local &&
+              view !== "settings" ? (
               projectError && !projects.length ? null : (
                 <LocalRepositories
                   items={Array.from(projectMap.values())}

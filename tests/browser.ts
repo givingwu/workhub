@@ -1,4 +1,5 @@
 import { verifyMonitorPipe, verifyPreviewMask } from "./monitor-browser.ts";
+import { verifyFactory } from "./factory.ts";
 import { verifyBrowserPlans } from "./component-browser.ts";
 import { verifyDraftPreview } from "./draft-preview.ts";
 import { verifyDeliveryStates } from "./delivery-browser.ts";
@@ -79,6 +80,7 @@ try {
   }
   await p.locator("article").nth(11).waitFor();
   await shot("board");
+  await verifyFactory(p);
   await click("刷新后保留所选币种");
   await shot("issue");
   await click("启动运行");
@@ -248,7 +250,7 @@ try {
   await p.keyboard.press("Escape");
   await p.locator("dialog").waitFor({ state: "detached" });
   await click("Back");
-  await p.getByText("Needs attention").first().click();
+  await p.getByText("Needs You").first().click();
   await p.getByText("避免支付重试重复扣款").waitFor();
   await shot("queue");
   await verifyDeliveryStates(p, shot);

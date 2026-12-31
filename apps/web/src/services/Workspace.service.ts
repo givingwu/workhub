@@ -77,7 +77,7 @@ void i18n.use(initReactI18next).init({
     },
   },
 });
-export function watchRuns() {
+export function watchRuns(setDisconnected: (value: boolean) => void) {
   const stream = new EventSource("/api/events");
   let timer: number | undefined;
   function invalidate() {
@@ -97,10 +97,15 @@ export function watchRuns() {
     }
   };
   // Reconcile missed events after reconnect. Initial reads already run on mount.
-  let connected = false;
+  let reconnecting = false;
+  stream.onerror = () => {
+    reconnecting = true;
+    setDisconnected(true);
+  };
   stream.onopen = () => {
-    if (connected) invalidate();
-    connected = true;
+    setDisconnected(false);
+    if (reconnecting) invalidate();
+    reconnecting = true;
   };
   return () => {
     stream.close();
