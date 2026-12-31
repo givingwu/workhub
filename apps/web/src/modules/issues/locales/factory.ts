@@ -37,7 +37,7 @@ export function roles(t: T) {
     ["Runner", t("执行验证", "Verification")],
   ];
 }
-export function role(s: State) {
+export function role(s: Pick<State, "step">) {
   switch (s.step) {
     case "research":
       return 1;
