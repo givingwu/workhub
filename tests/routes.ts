@@ -172,6 +172,46 @@ try {
   await malformed.screenshot({ path: dir + "recovered.png" });
   assert.equal(errors.length, 0);
   record("invalid HTTP 200 rejected and recovered on explicit retry");
+  const phone = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  phone.setDefaultTimeout(6000);
+  const mutations: string[] = [];
+  phone.on("request", (req) => {
+    const endpoint = new URL(req.url()).pathname;
+    if (["/api/preview", "/api/start", "/api/autostart"].includes(endpoint))
+      mutations.push(endpoint);
+  });
+  await phone.goto(
+    origin + "/#/issues/248?repo=sample%2Fpayments-web&from=*&start=1",
+  );
+  const launch = phone.getByRole("button", { name: "启动运行", exact: true });
+  await launch.waitFor();
+  assert.deepEqual(mutations, []);
+  await launch.tap();
+  await phone.waitForURL(/tab=map/);
+  await phone.locator(".factory-room").waitFor();
+  assert.deepEqual(mutations, ["/api/preview", "/api/start"]);
+  assert.equal(await phone.locator("dialog[open]").count(), 0);
+  assert.ok(
+    await phone.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  );
+  await phone
+    .getByRole("button", { name: "返回", exact: true })
+    .first()
+    .click();
+  await phone.locator("article").nth(11).waitFor();
+  await phone.getByText("传统流程", { exact: true }).click();
+  await phone.locator('.issue-lanes[data-traditional="true"]').waitFor();
+  assert.equal(await phone.locator(".issue-lanes > .work-lane").count(), 5);
+  await phone.getByLabel("预览状态").selectOption("3");
+  await phone.getByText(/撤销预览/).click();
+  await phone.close();
+  record("one touch starts one run, returns to the board and previews a move");
   writeFileSync(dir + "requests.json", JSON.stringify(log, null, 2));
   console.log(log);
   const video = p.video();
