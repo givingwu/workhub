@@ -18,6 +18,8 @@ Three questions guide the experience.
 4. **Automate verification.** Checks test the expected behavior. Evidence shows what happened. Workhub should generate and run checks, collect evidence, and flag failed or unverified criteria.
 5. **Keep setup minimal.** A typical run should need no workflow or check configuration. When a decision needs your input, explain why and what to do next.
 
+Open **Acceptance → Execution evidence** to compare baseline and current results for each check. Expand **Skill activity** to see why FlowAgent chose [Skills](docs/pstack.md) for each attempt, which instructions loaded and which artifacts the Bot cited.
+
 ![Demo board with issues grouped by what needs your attention](docs/images/board-en.png)
 
 ## Try a run

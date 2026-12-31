@@ -411,10 +411,10 @@ P0 普通运行最多分派八项任务。一次授权的草稿运行最多十�
 1. **Run · 自动启动后断网。** [自动启动](../apps/web/src/modules/issues/components/StartRunDrawer/startRun.hook.ts)先在当前标签页保存请求 ID。[服务端](../apps/server/src/services/automatic-start.ts)按账号、仓库、Issue 编号和请求 ID 记录对应 Run。模拟响应丢失并刷新，规划中只查询，完成后打开原 Run。相同请求不得重复执行或交付，变更请求内容不得沿用原 ID。无可恢复运行时由用户重新授权。
 2. **Issue · 先判断任务需要什么验证。** [自动方案](../apps/runner/src/verification/automatic-plan.mts)结合标题、描述、标签和固定源码判断任务类型。缺陷需复现，新功能需展示新增行为，二者均保留兼容用例。界面任务要求真实浏览器观测。函数提取要求原行为全部保持，并通过独立语法树检查确认新增函数及其调用。性能任务限可计数的操作，要求输出不变且操作数降低。所有检查在修改前固定，改后重跑并独立复核。无法验证时不授予交付资格。
 
-**P1 · 后续体验改进**
+**P1 · 对比验收证据，按任务加载技能**
 
-1. **Evidence · 直接看出哪项行为改变了。** [逐项证据](../apps/web/src/modules/issues/components/CriterionEvidence/index.tsx)已区分改前、当前和历史记录。建议在每项条件旁并列显示改前与当前结果，直接打开对应截图或日志。修改后尚未复测时显示「未验证」，历史通过记录不得填入当前列。
-2. **自主决策 · 按任务选择技能。** [调度决策](../packages/agent/src/flowagent/orchestrator.mts)可以看到候选 Bot 的技能，返回动作、任务和理由。建议允许每次分派从已授权的可选技能中选择子集，保留必需指令。用同一个 Bot 分别处理界面和数据逻辑任务，核对选用理由、实际加载记录和使用证据。仅加载不能算作已使用。
+1. **Evidence**　[执行证据](../apps/web/src/modules/issues/components/EvidenceComparison/index.tsx)按验收条件和检查项并列展示基线与当前快照的实际值、状态及日志。当前快照未复测时显示「未验证」，旧结果单独保留。自动归档的单检查场景支持并排放大查看截图，窄屏上下排列。
+2. **自主决策**　[每次分派](../packages/agent/src/flowagent/orchestrator.mts)从目标 Bot 本次运行已冻结的 pstack 候选中选 0 至 3 项，并记录理由。Runner 再次校验，保留必需指令和原有权限边界。执行证据按尝试区分选择、加载、文档读取和产物引用。引用需匹配同次成功读取的产物，不能仅凭加载判定技能被采用。
 
 <a id="decisions"></a>
 

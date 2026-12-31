@@ -20,6 +20,8 @@
 
 [产品原则与全局定义](docs/PRD-v0.4.md#中心思想) · [贡献与发布](CONTRIBUTING.md)
 
+打开「验收 → 执行证据」，逐项对比修改前和当前快照的结果。展开「技能记录」，查看 FlowAgent 每次选择[技能](docs/pstack.md)的理由、实际加载的指令和 Bot 引用的产物。
+
 ![演示工作区中的议题看板](docs/images/board.png)
 
 ## 先用演示数据试一次
