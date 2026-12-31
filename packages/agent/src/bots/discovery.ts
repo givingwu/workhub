@@ -287,6 +287,7 @@ export function resolveSkills(bot: Selection) {
       id,
       name: skill.name,
       description: skill.description,
+      onDemand: id.startsWith("pstack:"),
       execution: {
         kind: "instructions" as const,
         text: id.startsWith("pstack:")

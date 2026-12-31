@@ -77,13 +77,27 @@ const schema = z
     revision: z.string(),
   })
   .strict();
+// Only the initial team gets a starter pool. An explicitly empty pool stays empty.
+const starterSkills: Record<Role, string[]> = {
+  research: ["blast-radius", "principle-attack-the-premise", "how"],
+  fix: [
+    "principle-boundary-discipline",
+    "principle-fix-root-causes",
+    "principle-test-behavior-not-implementation",
+    "principle-make-operations-idempotent",
+  ],
+  review: [
+    "blast-radius",
+    "principle-prove-it-works",
+    "principle-test-behavior-not-implementation",
+  ],
+};
+
 export function roster(store: CatalogStore, account: unknown) {
   const key = digest(account),
     raw = store.get("catalog:" + key) as SavedCatalog | null;
-  const bots =
-    raw?.bots ??
-    (store.get("bots:" + key) as typeof defaults | null) ??
-    defaults;
+  const legacy = store.get("bots:" + key) as typeof defaults | null;
+  const bots = raw?.bots ?? legacy ?? defaults;
   const names =
     raw?.names ??
     (store.get("names:" + key) as Partial<typeof defaults> | null) ??
@@ -98,6 +112,10 @@ export function roster(store: CatalogStore, account: unknown) {
           version: raw?.versions?.[role] ?? 1,
           name: names[role] ?? "",
           instructions: bots[role] ?? "",
+          skills:
+            raw || legacy
+              ? []
+              : starterSkills[role].map((name) => ({ id: "pstack:" + name })),
         },
     )
     .concat(saved.filter((e) => !Object.values(builtins).includes(e.id)))

@@ -133,6 +133,8 @@ export const Skill = z
     description: z.string(),
     /** 可选执行定义；省略时按指令型 Skill 处理。 */
     execution: SkillExecution.optional(),
+    /** Only explicitly optional instructions may be omitted during dispatch. */
+    onDemand: z.boolean().optional(),
     /** 是否用于后续运行；省略时兼容已有启用状态。 */
     enabled: z.boolean().optional(),
     /** 仅用于展示导入来源；执行使用已复制的指令。 */

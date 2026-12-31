@@ -1,3 +1,4 @@
+import SkillEvidence from "../SkillEvidence";
 import VisualReport from "../VisualReport";
 import { useState, useRef } from "react";
 import { Download } from "lucide-react";
@@ -177,6 +178,7 @@ function ExecutionReport({ run, t }: { run: Run; t: T }) {
             </p>
           )}
         </section>
+        <SkillEvidence run={run} t={t} />
         {rows.map((row) => (
           <CriterionEvidence key={row.id} row={row} labels={labels} t={t} />
         ))}

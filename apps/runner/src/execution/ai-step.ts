@@ -96,9 +96,30 @@ export async function runAiStep(
       ? "verification"
       : "analysis";
   ports.monitor?.activity(state.id, phase);
-  const tracker = observeSkills((kind, skill, proof) =>
-    ports.monitor?.skill(state.id, agent.name, kind, skill, proof),
-  );
+  const selection = step.config.skillIds;
+  for (const skill of agent.skills) {
+    if (!Array.isArray(selection) || !selection.includes(skill.id)) continue;
+    ports.journal.event(
+      state,
+      step.id,
+      "skill.selected",
+      skill.name,
+      { skillId: skill.id },
+      attempt.id,
+    );
+  }
+  const tracker = observeSkills((kind, skill, proof) => {
+    ports.monitor?.skill(state.id, agent.name, kind, skill, proof);
+    if (kind === "cited" || kind === "document")
+      ports.journal.event(
+        state,
+        step.id,
+        "skill." + kind,
+        skill,
+        { skillId: skill, proof },
+        attempt.id,
+      );
+  });
   const stopPreview = ports.monitor?.observeWrites(
     state.id,
     join(ports.root, "runs", state.id, "attempts", attempt.id, "calls.jsonl"),
@@ -116,7 +137,13 @@ export async function runAiStep(
       prompt:
         step.type === "artifact.summary"
           ? `Summarize the recorded delivery for ${state.input.task}. Instructions: ${String(step.config.prompt || "")}. Cite evidence and limitations. Do not change any verdict. Assessments: ${JSON.stringify(state.assessments)}`
-          : prompt,
+          : prompt +
+            (agent.skills.some((s) => s.onDemand) &&
+            gatewayTools?.includes("read_artifact") &&
+            state.artifacts.length
+              ? "\nIf a skill informs a concrete action, read the relevant immutable evidence with read_artifact first. In your report, cite it on its own line as Applied <exact-skill-id> artifact-<id> followed by the specific action. Only cite actual use and successful reads. For structured reviews include citations as separate lines in the relevant criterion reason. Never change the required output schema."
+              : ""),
+
       gatewayTools,
       agent,
       write,
@@ -196,7 +223,7 @@ export async function runAiStep(
     "report",
     result.text,
   );
-  tracker.report(result.text);
+  if (step.type !== "ai.verification") tracker.report(result.text);
   const after = await ports.repository.snapshot(state.id, state.worktree!);
   if (!write && before !== after)
     throw Error("Read-only AI step modified the checkout");
@@ -237,6 +264,7 @@ export async function runAiStep(
     if (text.startsWith("```"))
       text = text.replace(/^```(?:json)?\s*/, "").replace(/\s*```$/, "");
     const parsed = ReviewSchema.parse(JSON.parse(text));
+    for (const row of parsed.criteria) tracker.report(row.reason);
     const ids = parsed.criteria.map((criterion) => criterion.id);
     const expected = new Set(
       state.input.criteria.map((criterion) => criterion.id),

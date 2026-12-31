@@ -10,7 +10,23 @@ export function resolveAgent(state: RunState, step: StepDef) {
     step.timeoutMinutes ?? frozen.timeout,
   );
   frozen.skills = frozen.skills.filter((skill) => skill.enabled !== false);
-  for (const skill of frozen.skills.filter((skill) => skill.enabled !== false))
+  const selected = step.config.skillIds;
+  if (selected !== undefined) {
+    const optional = frozen.skills.filter(
+      (s) => s.onDemand && s.execution?.kind === "instructions",
+    );
+    if (
+      !Array.isArray(selected) ||
+      selected.length > 3 ||
+      new Set(selected).size !== selected.length ||
+      selected.some((id) => !optional.some((s) => s.id === id))
+    )
+      throw Error("Invalid frozen skill selection");
+    frozen.skills = frozen.skills.filter(
+      (skill) => !optional.includes(skill) || selected.includes(skill.id),
+    );
+  }
+  for (const skill of frozen.skills)
     if (skill.execution?.kind === "file") {
       const content = state.frozenSkills?.[agent.id + ":" + skill.id];
       if (content === undefined) throw Error("Frozen skill content missing");

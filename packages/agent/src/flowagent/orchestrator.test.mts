@@ -218,3 +218,43 @@ it("freezes coordination guidance independently of the Bot roster without granti
   expect(req.agent.tools).toEqual([]);
   expect(plan.workflow.agents.every((a) => !a.skills.length)).toBe(true);
 });
+
+it("limits skill selection to the assigned Bot's optional instructions", () => {
+  const s = fixture();
+  const skill = {
+    id: "ui",
+    name: "UI",
+    description: "Layout",
+    onDemand: true,
+    execution: { kind: "instructions" as const, text: "Check layout" },
+  };
+  const fix = s.input.workflow.agents.find((a) => a.id === "bot-002")!;
+  fix.skills = [
+    skill,
+    { ...skill, id: "required", onDemand: false },
+    { ...skill, id: "disabled", enabled: false },
+    ...["data", "test", "other"].map((id) => ({ ...skill, id })),
+  ];
+  const req = observe(s, "head", () => {})!;
+  const select = (skillIds: string[], action = "dispatch:bot-002") =>
+    req.parse(
+      JSON.stringify({
+        action,
+        skillIds,
+        assignment: "Inspect",
+        reason: "fixture",
+      }),
+    );
+  for (const id of ["ui", "data"])
+    expect(select([id]).target?.config.skillIds).toEqual([id]);
+  for (const ids of [
+    ["required"],
+    ["disabled"],
+    ["unknown"],
+    ["ui", "ui"],
+    ["ui", "data", "test", "other"],
+  ])
+    expect(() => select(ids)).toThrow();
+  for (const action of ["dispatch:bot-001", "check:verifier"])
+    expect(() => select(["ui"], action)).toThrow();
+});

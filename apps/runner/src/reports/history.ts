@@ -218,19 +218,22 @@ export function history(
         .filter(
           (l) =>
             l.attemptId === a.id &&
-            /^(step\.|check\.|tool\.called|skill\.loaded|path\.recorded|approval\.)/.test(
+            /^(step\.|check\.|tool\.called|skill\.(selected|loaded|document|cited)|path\.recorded|approval\.)/.test(
               l.type,
             ),
         )
         .map((l) => ({
           at: l.at,
           type: l.type,
-          detail:
-            l.type === "skill.loaded"
-              ? safe(payload(l).skillId)
-              : l.type === "tool.called"
-                ? safe([payload(l).name, payload(l).status].join(" "))
-                : undefined,
+          detail: l.type.startsWith("skill.")
+            ? safe(
+                [payload(l).skillId, payload(l).proof]
+                  .filter(Boolean)
+                  .join(" · "),
+              )
+            : l.type === "tool.called"
+              ? safe([payload(l).name, payload(l).status].join(" "))
+              : undefined,
         })),
     });
   }
