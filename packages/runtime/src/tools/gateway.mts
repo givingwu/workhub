@@ -1,3 +1,8 @@
+import {
+  pstackDigest,
+  pstackPaths,
+  readPstack,
+} from "@workhub/contracts/pstack";
 import { createHash } from "node:crypto";
 import { createGatewayPolicy } from "./gateway-policy.ts";
 // A per-attempt MCP capability gateway. CLI agents receive only this server.
@@ -17,6 +22,7 @@ import { McpConnections } from "../mcp/mcp.mts";
 import { ProcessManager } from "../local/process.mts";
 
 interface Config {
+  pstack?: string;
   enabledTools?: string[];
   root: string;
   write: boolean;
@@ -35,6 +41,20 @@ const root = realpathSync(config.root),
   server = new McpServer({ name: "flowtory-capabilities", version: "1.0.0" });
 const { pathOf, traced } = createGatewayPolicy(root, config);
 const enabled = (tool: string) => config.enabledTools?.includes(tool) ?? true;
+if (config.pstack === pstackDigest && enabled("read_pstack"))
+  server.registerTool(
+    "read_pstack",
+    {
+      description:
+        "Read a bundled pstack Markdown reference. Omit path to list documents. Paths are relative to the pstack root, e.g. skills/poteto-mode/playbooks/bug-fix.md.",
+      annotations: { readOnlyHint: true },
+      inputSchema: { path: z.string().max(250).optional() },
+    },
+    (args) =>
+      traced("read_pstack", args, () =>
+        args.path ? readPstack(args.path) : pstackPaths.join("\n"),
+      ),
+  );
 if (enabled("read_artifact") && config.artifactRoot && config.artifacts?.length)
   server.registerTool(
     "read_artifact",

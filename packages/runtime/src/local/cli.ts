@@ -2,6 +2,7 @@ import { claudeArgs, codexArgs } from "./cli-arguments.ts";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ToolCommands } from "../tools/node-commands.mts";
+import { pstackDigest } from "@workhub/contracts/pstack";
 import { BotTool } from "@workhub/contracts/tools";
 import type { ProcessManager } from "./process.mts";
 import {
@@ -52,6 +53,22 @@ export class LocalCli implements Runtime {
         (tool !== "write_file" || input.write) &&
         (tool !== "read_artifact" || input.artifacts?.length),
     );
+    const pstack = input.agent.skills.filter(
+      (s) => s.enabled !== false && s.id.startsWith("pstack:"),
+    );
+    if (pstack.length) {
+      if (
+        !pstack.every(
+          (s) =>
+            s.execution?.kind === "instructions" &&
+            s.execution.text.startsWith(
+              "Workhub pstack " + pstackDigest + "\n",
+            ),
+        )
+      )
+        throw Error("pstack bundle changed since preview");
+      enabledTools.push("read_pstack");
+    }
     if (input.commands.length) enabledTools.push("run_approved_command");
     if (input.agent.mcpBindings.length) enabledTools.push("call_mcp");
     writeFileSync(
@@ -59,6 +76,7 @@ export class LocalCli implements Runtime {
       JSON.stringify({
         root: input.cwd,
         enabledTools,
+        pstack: pstack.length ? pstackDigest : undefined,
         write: input.write,
         writeFiles: input.writeFiles,
         commands: input.commands,

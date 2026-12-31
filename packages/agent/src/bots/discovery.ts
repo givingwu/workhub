@@ -13,6 +13,12 @@ import {
 import { parse as toml } from "smol-toml";
 import { parse as yaml } from "yaml";
 import { check } from "@workhub/contracts/errors";
+import {
+  pstackDigest,
+  pstackNames,
+  pstackVersion,
+  readPstack,
+} from "@workhub/contracts/pstack";
 import { createHash } from "node:crypto";
 
 type Directory = Output<"extensions">;
@@ -53,6 +59,54 @@ function sources(runtime: string) {
       ]
     : [["claude", join(homedir(), ".claude")]];
 }
+function parseSkill(item: Candidate, text: string, bundled = false) {
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]+)$/);
+  if (!match || !match[2].trim()) throw Error();
+  const meta = yaml(match[1], { schema: "failsafe", maxAliasCount: 0 });
+  if (
+    typeof meta.description !== "string" ||
+    (bundled && meta.name !== item.name)
+  )
+    throw Error();
+  if (sensitive(text)) {
+    item.reason = "sensitive";
+    return;
+  }
+  item.description = meta.description
+    .replace(/(?:\/Users|\/home)\/[^\s]+/g, "…")
+    .slice(0, 300);
+  item.content = match[2];
+}
+let bundled: Candidate[] | undefined;
+function bundledSkills() {
+  return (bundled ??= pstackNames.map((name) => {
+    const item: Candidate = {
+      id: "pstack:" + name,
+      name,
+      source: "pstack · " + pstackVersion,
+      description: "",
+      reason: "",
+      content: "",
+    };
+    try {
+      const path = "skills/" + name + "/SKILL.md";
+      parseSkill(item, readPstack(path), true);
+    } catch {
+      item.reason = "invalid";
+    }
+    return item;
+  }));
+}
+export function coordinationSkills(ids: string[]) {
+  return ids.map((id) => {
+    const skill = bundledSkills().find((s) => s.id === id && !s.reason);
+    if (!skill) throw new PublicError("BOT_POLICY");
+    return { id, text: skill.content };
+  });
+}
+export function pstackCatalog() {
+  return bundledSkills().map(({ content: _content, ...skill }) => skill);
+}
 function scan(runtime: string, only?: string[]) {
   const skills = [];
   for (const [source, base] of sources(runtime)) {
@@ -81,18 +135,7 @@ function scan(runtime: string, only?: string[]) {
             basename(realpathSync(join(root, entry.name))) !== entry.name)
         )
           throw Error();
-        const text = file(join(root, entry.name, "SKILL.md"), 60000);
-        const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]+)$/);
-        if (!match || !match[2].trim()) throw Error();
-        const meta = yaml(match[1], { schema: "failsafe", maxAliasCount: 0 });
-        if (typeof meta.description !== "string") throw Error();
-        if (sensitive(text)) item.reason = "sensitive";
-        else {
-          item.description = meta.description
-            .replace(/(?:\/Users|\/home)\/[^\s]+/g, "…")
-            .slice(0, 300);
-          item.content = match[2];
-        }
+        parseSkill(item, file(join(root, entry.name, "SKILL.md"), 60000));
       } catch {
         item.reason = "invalid";
       }
@@ -206,7 +249,10 @@ export function globalMcp(runtime: string) {
 export function discover(runtime: string) {
   check(["codex", "claude"].includes(runtime), "BOT_POLICY");
   return {
-    skills: scan(runtime).map(({ content: _content, ...s }) => s),
+    skills: [
+      ...pstackCatalog(),
+      ...scan(runtime).map(({ content: _content, ...s }) => s),
+    ],
     servers: globalMcp(runtime).map(({ spec: _spec, ...s }) => s),
   };
 }
@@ -219,7 +265,9 @@ export function bindings(ids: string[]) {
   return Array.from(grouped, ([serverId, tools]) => ({ serverId, tools }));
 }
 export function resolveSkills(bot: Selection) {
-  const local = bot.skills.filter((id) => id.includes(":"));
+  const local = bot.skills.filter(
+    (id) => id.includes(":") && !id.startsWith("pstack:"),
+  );
   const catalog = local.length ? scan(bot.runtime, local) : [];
   return bot.skills.map((id) => {
     if (id === "evidence" || id === "regression")
@@ -231,13 +279,25 @@ export function resolveSkills(bot: Selection) {
             ? "Cite paths, observed behavior and concrete evidence. Separate unverified assumptions."
             : "Check edge cases and identify regressions. Report uncovered cases.",
       };
-    const skill = catalog.find((s) => s.id === id && !s.reason);
+    const skill = (id.startsWith("pstack:") ? bundledSkills() : catalog).find(
+      (s) => s.id === id && !s.reason,
+    );
     if (!skill) throw new PublicError("BOT_POLICY");
     return {
       id,
       name: skill.name,
       description: skill.description,
-      execution: { kind: "instructions" as const, text: skill.content },
+      execution: {
+        kind: "instructions" as const,
+        text: id.startsWith("pstack:")
+          ? [
+              "Workhub pstack " + pstackDigest,
+              "Source: " + "skills/" + skill.name + "/SKILL.md",
+              "Use read_pstack with a bundle-relative Markdown path for references (omit path for the index). Follow Workhub's frozen role, tool permissions, approval gates and output schema. Report unavailable host capabilities. Never execute bundled scripts or change host configuration.",
+              skill.content,
+            ].join("\n")
+          : skill.content,
+      },
     };
   });
 }

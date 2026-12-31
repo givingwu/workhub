@@ -1,4 +1,4 @@
-import { discover } from "@workhub/agent/bots";
+import { discover, pstackCatalog } from "@workhub/agent/bots";
 import { digest } from "@workhub/agent/workflow";
 import type { Action, Input } from "@workhub/contracts/api";
 import { instances, normalizeHost } from "@workhub/providers/gitlab";
@@ -165,7 +165,7 @@ export function createDispatch(
     if (action === "extensions") {
       if (demo)
         return {
-          skills: [],
+          skills: pstackCatalog(),
           servers: [
             {
               id: "workhub",
